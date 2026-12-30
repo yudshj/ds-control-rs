@@ -1,0 +1,16 @@
+[package]
+name = "ds-audiod"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "DS Control's macOS root helper: HAL plug-in relay, shared audio region and Bluetooth link rhythm"
+
+[[bin]]
+name = "ds-audiod"
+path = "src/main.rs"
+
+[dependencies]
+libc.workspace = true
+
+[build-dependencies]
+cc.workspace = true

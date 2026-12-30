@@ -1,0 +1,40 @@
+[package]
+name = "ds-control-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "ds_control_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[[bin]]
+name = "ds-control-app"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+cc.workspace = true
+
+[dependencies]
+ds-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+parking_lot.workspace = true
+crossbeam-channel.workspace = true
+libc.workspace = true
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+core-foundation = "0.10"
+core-graphics = "0.24"
+objc2 = "0.5"
+objc2-foundation = { version = "0.2", features = ["NSString", "NSURL", "NSDictionary", "NSNotification"] }
+objc2-app-kit = { version = "0.2", features = ["NSWorkspace", "NSRunningApplication"] }

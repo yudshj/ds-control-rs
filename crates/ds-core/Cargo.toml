@@ -1,0 +1,12 @@
+[package]
+name = "ds-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Platform-neutral DualSense protocol, DSP, lighting and input-mapping core for DS Control"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true

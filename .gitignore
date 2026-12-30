@@ -1,0 +1,10 @@
+target/
+.build/
+.DS_Store
+logs/
+dist/
+ui/node_modules/
+ui/dist/
+src-tauri/target/
+src-tauri/gen/
+*.swp

@@ -1,0 +1,22 @@
+# Text files are LF in the repository and in every working tree, whatever a machine's core.autocrlf says.
+#
+# Tests compare generated output with repository files byte for byte (docs/config-reference.md,
+# ui/src/preview/keyFacts.fixture.json) and read fixtures line by line (Tests/VoiceCoilTests/Fixtures); a CRLF
+# checkout on Windows fails the first two and crashes the third.
+* text=auto eol=lf
+
+# cmd.exe wants CRLF in its own scripts.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Never converted, whatever their content looks like.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.icns binary
+*.ico binary
+*.wav binary
+*.m4a binary
+*.mp3 binary

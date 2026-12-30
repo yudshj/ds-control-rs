@@ -1,0 +1,15 @@
+[package]
+name = "ds-coils"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "DS Control's USB voice-coil output helper process"
+
+[[bin]]
+name = "ds-coils"
+path = "src/main.rs"
+
+[dependencies]
+libc.workspace = true
+ds-core.workspace = true
+parking_lot.workspace = true

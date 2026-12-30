@@ -1,0 +1,1 @@
+Opus v1.6.1 (22244de5a79bd1d6d623c32e72bf1954b56235be), float build sources from celt/silk/opus_sources.mk; SIMD and DNN excluded.
