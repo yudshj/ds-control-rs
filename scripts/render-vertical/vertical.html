@@ -1,0 +1,425 @@
+<!doctype html>
+<!-- Deterministic 31.17 s vertical promo. window.__seek(frame) draws any frame; nothing runs on its own clock.
+     Needs data.js, banner.html and demo.png, which render.sh generates next to this file. -->
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<title>DS Control RS 竖版宣传片</title>
+<style>
+@font-face { font-family: Inter; src: url(Inter.woff2) format('woff2'); font-weight: 100 900 }
+* { box-sizing: border-box; margin: 0 }
+html, body { width: 1080px; height: 1920px; overflow: hidden; background: #0a0b0e }
+body { font-family: 'Noto Sans CJK SC', 'PingFang SC', sans-serif; color: #eceef2 }
+.en { font-family: Inter, 'Noto Sans CJK SC', 'PingFang SC', sans-serif }
+#stage { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(ellipse 980px 1000px at 50% 47%, #10141c, #0a0b0e) }
+.abs { position: absolute; white-space: nowrap }
+.mid { left: 0; width: 1080px; text-align: center }
+.title { top: 257px; font-size: 76px; font-weight: 700; letter-spacing: -.02em; line-height: 100px }
+.badge { top: 362px; font-size: 36px; font-weight: 500; color: #a9aeba; line-height: 52px }
+#glow { left: -760px; top: -760px; width: 1520px; height: 1520px }
+#cap { top: 1384px; font-size: 44px; font-weight: 600; line-height: 72px; text-shadow: 0 2px 12px rgb(5 6 9 / .7) }
+#cap b { color: #62b8ff; font-weight: 600 }
+#shade { left: 0; top: 1300px; width: 1080px; height: 620px; background: linear-gradient(180deg, transparent, rgb(10 11 14 / .75) 130px, rgb(10 11 14 / .94) 270px, #0a0b0e 420px) }
+.key { border-radius: 34px; background: linear-gradient(180deg, #2c313d, #1d2129); border: 1.5px solid rgb(255 255 255 / .18); box-shadow: inset 0 1px 0 rgb(255 255 255 / .14) }
+.pill { width: 88px; height: 52px; border-radius: 26px; font-size: 30px; font-weight: 650; line-height: 49px; text-align: center; border: 1.5px solid }
+#panel { left: 160px; top: 460px; width: 760px; height: 200px; border-radius: 40px; background: rgb(32 35 43 / .88); border: 1px solid rgb(255 255 255 / .12); box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), 0 24px 70px rgb(0 0 0 / .4) }
+.sel { left: 33px; top: 13px; width: 132px; height: 132px; border-radius: 34px }
+.app { width: 112px; height: 112px; top: 23px }
+#card { overflow: hidden; background: #0d1117; box-shadow: 0 30px 80px rgb(0 0 0 / .55) }
+#page { position: absolute; left: 0; top: 0; width: 800px; height: 1600px; transform-origin: 0 0; color: #e6edf3 }
+#page .h2 { left: 32px; width: 736px; font-size: 30px; font-weight: 600; line-height: 40px; border-bottom: 1px solid #30363d }
+.chip { top: 1100px; width: 250px; height: 190px; border-radius: 32px; background: #14161c; border: 1.5px solid rgb(255 255 255 / .12); text-align: center }
+.chip .v { margin-top: 31px; font-size: 54px; font-weight: 600; letter-spacing: -.03em; line-height: 66px; color: #8fcdff }
+.chip .l { margin-top: 10px; font-size: 30px; line-height: 44px; color: #b4b9c5 }
+</style>
+<div id="stage">
+  <div class="abs" id="glow"></div>
+  <div class="abs" id="pad" style="left:0;top:0;width:640px;height:456px;transform-origin:0 0"></div>
+
+  <!-- 2 · hold to talk -->
+  <div id="gauge">
+    <div class="abs en" style="left:140px;top:430px;font-size:32px;font-weight:600;line-height:40px">L2</div>
+    <div class="abs en" id="tl" style="left:370px;width:100px;text-align:center;top:430px;font-size:32px;font-weight:600;line-height:40px">35%</div>
+    <div class="abs en" id="num" style="font-variant-numeric:tabular-nums;right:140px;top:430px;font-size:32px;font-weight:600;line-height:40px"></div>
+    <div class="abs" style="left:140px;top:478px;width:800px;height:14px;border-radius:7px;background:#20232b;overflow:hidden"><div class="abs" id="bar" style="left:0;top:0;width:800px;height:14px;border-radius:7px"></div></div>
+    <div class="abs" id="mark" style="left:418px;top:471px;width:4px;height:28px;border-radius:2px"></div>
+  </div>
+  <div class="abs" id="fnbox" style="left:120px;top:1110px;width:160px;height:172px">
+    <div class="abs" style="left:0;top:10px;width:160px;height:160px;border-radius:34px;background:#0a0c10;border:1.5px solid rgb(255 255 255/.12)"></div>
+    <div class="abs key en" id="fn" style="left:0;top:0;width:160px;height:160px;font-size:60px;font-weight:640;letter-spacing:-.03em;display:grid;place-items:center">Fn</div>
+  </div>
+  <svg class="abs" id="spec" style="left:428px;top:775px" width="424" height="180"></svg>
+  <div class="abs en" id="hzv" style="left:440px;width:400px;text-align:center;top:972px;font-size:30px;font-weight:500;line-height:44px;color:#b4b9c5">300–3400 Hz</div>
+
+  <!-- 3 · switcher, then the README in a browser card -->
+  <svg class="abs" id="leads" style="left:0;top:0" width="1080" height="1920" fill="none" stroke-width="2"><path id="ll" d="M214 840H262L290 846"/><path id="lr" d="M866 840H818L790 846"/></svg>
+  <div class="abs pill en" id="pl" style="left:126px;top:814px">L1</div>
+  <div class="abs pill en" id="pr" style="left:866px;top:814px">R1</div>
+  <svg class="abs" id="dial" style="left:380px;top:1020px" width="320" height="320" viewBox="-160 -160 320 320"></svg>
+  <div class="abs" id="card"><div id="page">
+    <svg class="abs" style="left:32px;top:14px" width="22" height="24" viewBox="0 0 22 24" fill="none" stroke="#8b949e" stroke-width="2" stroke-linejoin="round"><path d="M3 20V4.500A2.500 2.500 0 015.500 2H19v16H5a2 2 0 000 4h14v-4"/></svg>
+    <div class="abs en" style="left:64px;top:10px;font-size:22px;line-height:32px;color:#8b949e">yudshj / <span style="color:#e6edf3;font-weight:600">ds-control-rs</span></div>
+    <iframe class="abs" src="banner.html" style="left:32px;top:54px;width:1280px;height:440px;border:0;transform-origin:0 0;transform:scale(.575)"></iframe>
+    <div class="abs" style="left:32px;width:736px;top:320px;text-align:center;font-size:22px;line-height:34px;color:#c9d1d9">基于 <b>Rust + Tauri 2</b> 打造的轻量、原生 <b>macOS（Apple Silicon）</b><br>Sony DualSense / DualSense Edge 手柄桌面控制工具。</div>
+    <div class="abs h2" style="top:402px">效果演示</div>
+    <img class="abs" id="demo" src="demo.png" style="left:32px;top:456px;width:736px;height:414px;border-radius:8px">
+    <div class="abs h2" style="top:896px">实机界面预览</div>
+    <img class="abs" id="pageshot" src="preview-overview.png" style="left:32px;top:972px;width:736px;height:527.62px">
+  </div>
+  <div class="abs" id="veil" style="inset:0;background:linear-gradient(180deg,#4f9fd6,#276a9e)"></div>
+  <div class="abs" id="edgeline" style="inset:0;border-radius:inherit;border:1.5px solid rgb(255 255 255/.16)"></div></div>
+  <div class="abs" id="panel"><div class="abs sel" id="sel"></div><div id="apps"></div><div class="abs sel" id="selb" style="border:3px solid #a78bfa"></div>
+    <div class="abs mid" id="appname" style="width:200px;text-align:center;top:142px;font-size:30px;font-weight:500;line-height:44px"></div></div>
+
+  <!-- 4 · the real app -->
+  <div class="abs" id="wrap" style="left:0;top:0;width:1080px;height:1920px">
+    <div class="abs" id="shot" style="left:0;top:0;width:1600px;height:1147px;transform-origin:0 0">
+      <img id="img" src="preview-overview.png" style="position:absolute;inset:0;width:1600px;height:1147px">
+      <div style="position:absolute;left:79px;top:53px;width:1442px;height:990px;border-radius:22px;border:2px solid rgb(200 220 250/.2)"></div>
+      <div id="dim" style="position:absolute;left:80px;top:54px;width:1440px;height:988px;border-radius:21px;overflow:hidden"><div style="position:absolute;left:595px;top:80px;width:270px;height:87px;border-radius:12px;box-shadow:0 0 0 1600px rgb(8 9 12/.35)"></div></div>
+      <svg style="position:absolute;inset:0" width="1600" height="1147"><rect id="trace" x="675" y="134" width="270" height="87" rx="12" fill="none" stroke="#62b8ff" stroke-width="3" pathLength="100" stroke-dasharray="100 100"/></svg>
+    </div>
+  </div>
+  <div class="abs" id="frame" style="border:1.5px solid rgb(255 255 255/.18)"></div>
+  <div id="chips"></div>
+
+  <!-- 5 · poster -->
+  <div class="abs mid en" id="name" style="top:916px;font-size:88px;font-weight:720;letter-spacing:-.045em;line-height:110px">DS Control RS</div>
+  <div class="abs en" id="repo" style="left:150px;top:1060px;width:780px;height:90px;border-radius:45px;border:2px solid #62b8ff;background:rgb(98 184 255/.1);text-align:center;font-size:38px;font-weight:600;letter-spacing:-.015em;line-height:85px;color:#b5deff">github.com/yudshj/ds-control-rs</div>
+  <div class="abs" id="bubble" style="left:372px;top:1202px;width:336px;height:86px;border-radius:43px;background:#62b8ff;color:#051422;text-align:center;text-indent:14px;font-size:40px;font-weight:700;line-height:84px;transform-origin:22% 110%">你想绑什么？<svg style="position:absolute;left:58px;top:80px" width="40" height="24"><path d="M0 0H36Q22 6 6 23Q9 10 0 0Z" fill="#62b8ff"/></svg></div>
+
+  <div class="abs" id="shade"></div>
+  <div id="heads"></div>
+  <div class="abs mid" id="cap"></div>
+</div>
+<script src="data.js"></script>
+<script src="cues.js"></script>
+<script>
+const $ = (id) => document.getElementById(id)
+const Q = globalThis.CUES, c = Q.c, S = [null, ...Q.start]
+
+/* ---------- timing helpers ---------- */
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
+const mix = (a, b, k) => a + (b - a) * k
+const smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x) }
+function bezier(x1, y1, x2, y2) {
+  const at = (a, b, u) => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3
+  return (x) => {
+    if (x <= 0 || x >= 1) return clamp(x)
+    let lo = 0, hi = 1
+    for (let i = 0; i < 40; i++) { const u = (lo + hi) / 2; at(x1, x2, u) < x ? (lo = u) : (hi = u) }
+    return at(y1, y2, lo)
+  }
+}
+const cam = bezier(.65, 0, .35, 1), enter = bezier(.16, 1, .3, 1), exit = bezier(.4, 0, 1, 1), pressE = bezier(.3, 0, .1, 1)
+const seg = (t, a, b, e = cam) => e(clamp((t - a) / (b - a)))
+/** Damped spring, ratio 0.78: arrives in about 180 ms with roughly 2% overshoot. */
+const spring = (dt) => { if (dt <= 0) return 0; const w = 21, z = .78, d = w * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * dt) * (Math.cos(d * dt) + z * w / d * Math.sin(d * dt)) }
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+const mixc = (a, b, k) => `rgb(${hex(a).map((v, i) => Math.round(mix(v, hex(b)[i], clamp(k)))).join(' ')})`
+function put(id, o, tf = '') { const e = $(id); e.style.visibility = o < .002 ? 'hidden' : 'visible'; e.style.opacity = o; e.style.transform = tf }
+
+/* ---------- DualSense: same geometry as ui/src/components/Controller.tsx ---------- */
+const CX = 320, mir = (x) => 640 - x
+function symmetric(topY, half) {
+  let d = `M${CX},${topY}`
+  for (const s of half) d += `C${s.join(',')}`
+  for (let i = half.length - 1; i >= 0; i--) {
+    const [a, b, c, e] = half[i]
+    const [x, y] = i > 0 ? [half[i - 1][4], half[i - 1][5]] : [CX, topY]
+    d += `C${mir(c)},${e},${mir(a)},${b},${mir(x)},${y}`
+  }
+  return d + 'Z'
+}
+const BODY = symmetric(80, [[280,80,240,80,206,80],[194,80,186,72,168,71],[138,69,112,74,98,94],[78,124,62,174,50,224],[38,276,24,344,29,392],[33,430,58,452,86,445],[112,438,124,410,138,382],[152,354,166,340,194,337],[232,333,280,333,320,333]])
+const CENTRE = symmetric(190, [[285,190,250,190,222,190],[190,196,172,226,168,262],[163,306,142,336,118,378],[104,404,96,430,92,470],[150,480,250,480,320,480]])
+const TOUCH = 'M214,80 H426 Q433,80 432.3,87 L421,190 Q419,205 404,205 H236 Q221,205 219,190 L207.7,87 Q207,80 214,80Z'
+const LIGHTS = ['M200.5,88 L212.5,192 Q214,205 224,209', 'M439.5,88 L427.5,192 Q426,205 416,209']
+const L1 = 'M96,100 C104,66 132,50 168,50 C186,50 196,58 199,84 Z'
+const L2 = 'M106,67 C103,38 118,9 152,8 C182,7 195,26 195,53 C168,43 131,46 106,67Z'
+const PADDLE = 'M140,392 C150,366 162,354 184,350 L190,360 C172,366 162,378 152,398Z'
+const ARM = 'M-11,-43 Q-11,-46 -8,-46 H8 Q11,-46 11,-43 V-22 L0,-10 L-11,-22Z'
+const GLYPH = { triangle: '<path d="M8 3.2l5.2 9H2.8z"/>', circle: '<circle cx="8" cy="8" r="4.7"/>', cross: '<path d="M4 4l8 8M12 4l-8 8"/>', square: '<rect x="3.7" y="3.7" width="8.6" height="8.6" rx=".6"/>' }
+const LINE = 'rgb(255 255 255/.2)'
+const lg = (id, ...st) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${st.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient>`
+const rg = (id, at, ...st) => `<radialGradient id="${id}" ${at}>${st.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</radialGradient>`
+const FLIP = 'translate(640 0) scale(-1 1)'
+const trigger = (k, flip) => `<g id="${k}2g"><g ${flip ? `transform="${FLIP}"` : ''}><path d="${L2}" fill="url(#sh)"/>
+  <g clip-path="url(#cl2)"><rect id="${k}2f" x="100" y="67" width="100" height="70" fill="url(#l2grad)"/></g>
+  <path id="${k}2s" d="${L2}" fill="none" stroke="${LINE}" stroke-width="1.4"/></g>
+  <text id="${k}2t" x="${flip ? 489 : 151}" y="35" text-anchor="middle" font-size="13" font-weight="600" fill="#b2b8c4">${k.toUpperCase()}2</text></g>`
+const bumper = (k, flip) => `<g id="${k}1g"><g ${flip ? `transform="${FLIP}"` : ''}><path d="${L1}" fill="url(#btn)" stroke="${LINE}" stroke-width="1.3"/><path id="${k}1o" d="${L1}" fill="url(#on)" stroke="#a9dcff" stroke-width="2"/></g></g>`
+const stick = (x, id) => `<g id="${id}" transform="translate(${x} 268)"><circle r="44" fill="#090b0f" stroke="rgb(255 255 255/.13)" stroke-width="1.2"/><circle r="39" fill="none" stroke="rgb(255 255 255/.045)"/>
+  <g id="${id}cap"><circle r="33" fill="url(#st)" stroke="rgb(255 255 255/.22)" stroke-width="1.4"/><circle r="26.5" fill="none" stroke="rgb(255 255 255/.06)"/><circle r="22.5" fill="url(#stc)" stroke="rgb(255 255 255/.1)"/></g></g>`
+
+/** Lit one after another in the last scene: face buttons, then the D-pad (L1 and R1 follow). */
+const KEYS = [['cross', 507, 222], ['circle', 544, 185], ['square', 470, 185], ['triangle', 507, 148], [null, 133, 185, 0], [null, 133, 185, 90], [null, 133, 185, 180], [null, 133, 185, 270]]
+/** Fixed specks from a small LCG, so every render has the same dust. */
+const DUST = (() => { let n = 11; const r = () => (n = (n * 16807) % 2147483647) / 2147483647
+  return Array.from({ length: 620 }, () => `<circle cx="${(30 + 580 * r()).toFixed(1)}" cy="${(70 + 380 * r() ** 1.35).toFixed(1)}" r="${(.35 + .85 * r() ** 3).toFixed(2)}" opacity="${(.12 + .4 * r()).toFixed(2)}"/>`).join('') })()
+
+$('pad').innerHTML = `<svg viewBox="0 0 640 456" width="640" height="456" style="overflow:visible;display:block" font-family="Inter"><defs>
+  ${lg('shell', [0, '#363d4d'], [.28, '#282e3a'], [.72, '#1c212a'], [1, '#14171d'])}${lg('cen', [0, '#12151c'], [1, '#0b0d12'])}
+  ${lg('rim', [0, 'rgb(222 236 255/.5)'], [.3, 'rgb(222 236 255/.09)'], [1, 'rgb(255 255 255/0)'])}${lg('sh', [0, '#323846'], [1, '#1a1e26'])}
+  ${lg('l2grad', [0, 'var(--l2a)'], [1, 'var(--l2b)'])}${lg('tf', [0, '#212530'], [1, '#151820'])}
+  ${rg('btn', 'cx=".48" cy=".28" r=".78"', [0, '#343b4a'], [1, '#1f232c'])}${rg('on', 'cx=".5" cy=".3" r=".75"', [0, '#9ad8ff'], [1, '#439ff0'])}
+  ${rg('st', 'cx=".5" cy=".32" r=".72"', [0, '#323846'], [1, '#181b22'])}${rg('stc', 'cx=".5" cy=".65" r=".75"', [0, '#14171e'], [1, '#1d212b'])}
+  <radialGradient id="pg"><stop class="lc" offset="0" stop-opacity=".5"/><stop class="lc" offset=".55" stop-opacity=".16"/><stop class="lc" offset="1" stop-opacity="0"/></radialGradient>
+  ${lg('ld', [0, 'rgb(7 8 11/0)'], [.42, 'rgb(7 8 11/0)'], [1, 'rgb(7 8 11/.8)'])}${lg('rl', [0, 'rgb(226 240 255/.95)'], [.16, 'rgb(226 240 255/.5)'], [.45, 'rgb(226 240 255/0)'])}
+  <linearGradient id="gl"><stop offset="0" stop-color="#cfe8ff" stop-opacity="0"/><stop offset=".6" stop-color="#cfe8ff" stop-opacity=".4"/><stop offset="1" stop-color="#cfe8ff" stop-opacity="0"/></linearGradient>
+  <clipPath id="cdust"><rect id="dustr" x="0" y="0" width="640" height="456"/></clipPath><clipPath id="cb"><path d="${BODY}"/></clipPath><clipPath id="cl2"><path d="${L2}"/></clipPath></defs>
+  ${trigger('l')}${trigger('r', 1)}${bumper('l')}${bumper('r', 1)}
+  <path d="${BODY}" fill="url(#shell)"/><g clip-path="url(#cb)"><path d="${CENTRE}" fill="url(#cen)" stroke="rgb(255 255 255/.09)"/><path d="${BODY}" fill="none" stroke="url(#rim)" stroke-width="3"/></g>
+  <path d="${BODY}" fill="none" stroke="${LINE}" stroke-width="1.4"/>
+  ${[133, 507].map((x, i) => `<circle cx="${x}" cy="185" r="${i ? 62 : 56}" fill="rgb(0 0 0/.2)" stroke="rgb(255 255 255/.045)"/>`).join('')}
+  ${[0, 1].map((r) => Array.from({ length: 9 - r }, (_, i) => `<circle cx="${CX + (i - (8 - r) / 2) * 7}" cy="${229 + r * 6}" r="1.15" fill="rgb(255 255 255/.18)"/>`).join('')).join('')}
+  <g id="halo" clip-path="url(#cb)"><ellipse cx="206" cy="150" rx="78" ry="108" fill="url(#pg)"/><ellipse cx="434" cy="150" rx="78" ry="108" fill="url(#pg)"/></g>
+  <g fill="none" stroke-linecap="round">${LIGHTS.map((d) => `<path d="${d}" stroke="#0a0b0e" stroke-width="6"/><g class="lo ls"><path d="${d}" stroke-width="16" opacity=".16"/><path d="${d}" stroke-width="9.500" opacity=".32"/><path class="lb" d="${d}" stroke-width="4.6"/><path d="${d}" stroke="#dff1ff" stroke-width="1.7" opacity=".85"/></g>`).join('')}</g>
+  <path d="${TOUCH}" fill="url(#tf)" stroke="${LINE}" stroke-width="1.2"/>
+  ${[[181, -14], [459, 14]].map(([x, r]) => `<rect x="-6" y="-14" width="12" height="28" rx="6" fill="url(#btn)" stroke="${LINE}" stroke-width="1.2" transform="translate(${x} 112) rotate(${r})"/>`).join('')}
+  <g id="dpad">${[0, 90, 180, 270].map((r) => `<g transform="translate(133 185) rotate(${r})"><path d="${ARM}" fill="url(#btn)" stroke="${LINE}" stroke-width="1.2" stroke-linejoin="round"/><path d="M0,-38 L4.5,-31 H-4.5Z" fill="#b6bcc8" opacity=".75"/></g>`).join('')}</g>
+  ${[['triangle', 0, -1], ['circle', 1, 0], ['cross', 0, 1], ['square', -1, 0]].map(([k, x, y]) => `<g transform="translate(${507 + x * 37} ${185 + y * 37})"><circle r="18" fill="url(#btn)" stroke="${LINE}" stroke-width="1.2"/><g transform="translate(-10.5 -10.5) scale(1.3125)" fill="none" stroke="#c3cad6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${GLYPH[k]}</g></g>`).join('')}
+  ${stick(223, 'lstick')}${stick(417, 'rstick')}
+  ${[-2, -1, 0, 1, 2].map((i) => `<rect x="${CX + i * 13 - 3.5}" y="213" width="7" height="3" rx="1.5" fill="rgb(255 255 255/.13)"/>`).join('')}<rect class="lo" x="316.5" y="213" width="7" height="3" rx="1.5" fill="#f2f4f7"/>
+  <circle cx="320" cy="262" r="16" fill="url(#btn)" stroke="${LINE}" stroke-width="1.2"/><text x="320" y="266.500" text-anchor="middle" font-size="12" font-weight="700" fill="#b6bcc8">PS</text>
+  <rect x="301" y="289" width="38" height="15" rx="7.500" fill="url(#btn)" stroke="${LINE}" stroke-width="1.2"/><rect x="310" y="295" width="20" height="3" rx="1.500" fill="rgb(255 255 255/.16)"/>
+  <g id="mled"><rect x="298" y="286" width="44" height="21" rx="10.500" fill="#ff9d3c" opacity=".22"/><rect x="307" y="292.5" width="26" height="8" rx="4" fill="#ff9d3c" opacity=".4"/><rect x="309" y="294.500" width="22" height="4" rx="2" fill="#ffb052"/></g>
+  <g id="edge">
+  ${[223, 417].map((x) => `<rect x="${x - 17}" y="317" width="34" height="10" rx="5" fill="rgb(255 255 255/.03)" stroke="${LINE}" stroke-dasharray="3 3"/>`).join('')}
+  <path d="${PADDLE}" fill="rgb(255 255 255/.03)" stroke="${LINE}" stroke-dasharray="3 3"/><path d="${PADDLE}" transform="${FLIP}" fill="rgb(255 255 255/.03)" stroke="${LINE}" stroke-dasharray="3 3"/>
+  </g>
+  <g id="kg">${KEYS.map(([k, x, y, r], i) => k ? `<g class="kg" transform="translate(${x} ${y})"><circle r="18" fill="url(#on)" stroke="#a9dcff" stroke-width="1.5"/><g transform="translate(-10.5 -10.5) scale(1.3125)" fill="none" stroke="#051422" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${GLYPH[k]}</g></g>`
+    : `<g class="kg" transform="translate(${x} ${y}) rotate(${r})"><path d="${ARM}" fill="url(#on)" stroke="#a9dcff" stroke-width="1.5" stroke-linejoin="round"/><path d="M0,-38 L4.5,-31 H-4.5Z" fill="#051422"/></g>`).join('')}</g>
+  <g id="dust" clip-path="url(#cdust)"><path d="${BODY}" fill="#b9b2a6" opacity=".1"/><g clip-path="url(#cb)" fill="#d9d2c4">${DUST}</g></g>
+  <g id="gleam" clip-path="url(#cb)"><rect id="gleamr" x="-70" y="60" width="140" height="400" fill="url(#gl)" transform="skewX(-14)"/></g>
+  <path id="lowdark" d="${BODY}" fill="url(#ld)"/><path id="rimlight" d="${BODY}" fill="none" stroke="url(#rl)" stroke-width="1.1"/>
+  <g id="fx" fill="none"></g></svg>`
+
+/* ---------- static parts ---------- */
+const HEADS = [null, ['手柄别再吃灰了', 'Rust 重写 · macOS 原生'], ['按住就说', 'L2 过 35% → Fn + 开麦'], ['切应用，有手感', '170 Hz · 9 ms 音圈脉冲'], ['真机界面，够轻', 'Rust + Tauri 2 · 蓝牙连接'], ['源码全开源', 'MIT · Apple Silicon Mac']]
+$('heads').innerHTML = HEADS.map((h, i) => h ? `<div class="abs mid title" id="h${i}">${h[0]}</div><div class="abs mid badge" id="b${i}">${h[1].replace('·', '<span class="en">·</span>')}</div>` : '').join('')
+const BARS = 24
+$('spec').innerHTML = `<defs><linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="180"><stop offset="0" stop-color="#00dcff"/><stop offset=".5" stop-color="#2f8fe8"/><stop offset="1" stop-color="#00dcff"/></linearGradient></defs>` +
+  Array.from({ length: BARS }, (_, i) => `<rect x="${i * 18}" width="10" rx="5" fill="url(#bg)"/>`).join('')
+const bars = [...$('spec').querySelectorAll('rect')]
+const W = 'fill="none" stroke="#fff" stroke-width="6.500" stroke-linecap="round" stroke-linejoin="round"'
+const ART = [
+  ['编辑器', '#3f78d8', '#254a94', `<path ${W} d="M36 33L21 48l15 15M60 33l15 15-15 15"/>`],
+  ['终端', '#414858', '#1a1d25', `<path ${W} d="M25 34l14 14-14 14M48 63h22"/>`],
+  ['音乐', '#5d6684', '#363c52', `<path ${W} stroke-width="6" d="M38 65V32l31-7v34"/><circle fill="#fff" cx="31" cy="65" r="9"/><circle fill="#fff" cx="62" cy="59" r="9"/>`],
+  ['浏览器', '#4f9fd6', '#276a9e', `<circle ${W} stroke-width="5.500" cx="48" cy="48" r="27"/><path fill="#fff" d="M61 35L53.500 53.500 35 61 42.500 42.500z"/>`],
+  ['DS Control'],
+]
+$('apps').innerHTML = ART.map((a, i) => `<div class="abs app" id="app${i}" style="left:${43 + i * 140}px">${a[3]
+  ? `<svg width="112" height="112" viewBox="0 0 96 96"><defs>${lg('a' + i, [0, a[1]], [1, a[2]])}</defs><rect x=".5" y=".5" width="95" height="95" rx="22" fill="url(#a${i})" stroke="rgb(255 255 255/.18)"/>${a[3]}</svg>`
+  : `<div style="width:112px;height:112px;border-radius:26px;overflow:hidden"><img id="icon" src="icon.png" style="position:absolute;width:141px;height:141px;left:-14.500px;top:-14.500px"></div>`}</div>`).join('')
+$('dial').innerHTML = Array.from({ length: 24 }, (_, i) => `<rect class="dt" x="-2.500" y="-122" width="5" height="18" rx="2.500" transform="rotate(${i * 15})"/>`).join('') + '<circle id="dp" fill="none" stroke="#62b8ff"/>'
+const dts = [...document.querySelectorAll('.dt')], kgs = [...document.querySelectorAll('.kg')]
+/** On-screen figures; keep them in step with README.zh-Hans.md. */
+$('chips').innerHTML = [['7.5 ms', '蓝牙链路'], ['~2–3%', '稳态 CPU'], ['~70 MB', '内存']].map(([v, l], i) => `<div class="abs chip" id="chip${i}" style="left:${145 + i * 270}px"><div class="v en">${v}</div><div class="l">${l}</div></div>`).join('')
+
+/* ---------- signals ---------- */
+const out3 = (x) => 1 - (1 - x) ** 3
+const bump = (t, a) => seg(t, a, a + .08, pressE) * (1 - smooth((t - a - .08) / .12))
+/** Pulse that starts on the cue frame itself, so light, ripple and click share one frame. */
+const hit = (t, a, tau = .12) => t >= a ? Math.exp(-(t - a) / tau) : 0
+/** Loudness of the scene 2 voice-over (30 fps, from the WAV itself), silent until the mic opens. */
+const VO = TIMELINE.scenes[1].start + TIMELINE.scenes[1].pre
+function voice(t) {
+  if (t < Q.cross) return 0
+  const v = ENVELOPE.values, x = (t - VO) * ENVELOPE.fps, i = Math.floor(x)
+  return i < 0 || i >= v.length - 1 ? 0 : mix(v[i], v[i + 1], x - i) * (1 - smooth((t - Q.l2Up) / .15))
+}
+function travel(t) {
+  const a = c(2, 1), n = Q.cross - 1 / 30
+  if (t < Q.cross) return t <= a ? 0 : .34 * out3(clamp((t - a) / (n - a)))
+  if (t < Q.l2Up) return mix(.37, .72, seg(t, Q.cross, Q.cross + .22, out3))
+  return .72 * (1 - seg(t, Q.l2Up, Q.l2Up + .22, out3))
+}
+const weight = (i) => { const f = i / (BARS - 1); return .42 + .58 * Math.exp(-(((f - .34) / .17) ** 2)) + .36 * Math.exp(-(((f - .74) / .1) ** 2)) - .14 * (i % 2) + .07 * Math.sin(i * 2.3) }
+/** Monotone cubic through (ratchet[n], 120 n): the page has moved exactly n notches on each click. */
+const scroll = (() => {
+  const X = [Q.ratchet[0] - .13, ...Q.ratchet], Y = X.map((_, i) => 120 * i), n = X.length
+  const d = X.slice(1).map((x, i) => 120 / (x - X[i])), m = X.map((_, i) => i === 0 || i === n - 1 ? 0 : 2 / (1 / d[i - 1] + 1 / d[i]))
+  return (t) => {
+    if (t <= X[0]) return 0
+    if (t >= X[n - 1]) return Y[n - 1]
+    const i = X.findIndex((x) => x > t) - 1, h = X[i + 1] - X[i], s = (t - X[i]) / h
+    return Y[i] * (1 + 2 * s) * (1 - s) ** 2 + h * m[i] * s * (1 - s) ** 2 + Y[i + 1] * s * s * (3 - 2 * s) + h * m[i + 1] * s * s * (s - 1)
+  }
+})()
+
+/* ---------- camera: screen = s * unit + (x, y) ---------- */
+const lerp = (a, b, k) => a.map((v, i) => mix(v, b[i], k))
+const A = [1.45, 76, 570], B = [2.5, -160, 523], C = [1.25, 140, 751], D = [1.9, -252, 671]
+const PAGE = [.46, 172, 472], CLOSE = [1.4, -493, 392], FULL = [.58, 76, 439], PADK = 1.05
+// Controller unit (x, y) lies at capture pixel (x + 624.5, y + 379).
+const HERO = [PADK, 204 - 624.5 * PADK, 417 - 379 * PADK] // 16 px below the storyboard position, clear of the badge
+/** Zoom at a constant rate towards a fixed point. */
+const zoom = (a, b, e) => { const k = a[0] * (b[0] / a[0]) ** e, q = (k - a[0]) / (b[0] - a[0]); return [k, mix(a[1], b[1], q), mix(a[2], b[2], q)] }
+const AB = [Q.voiceEnd[1] - .1, S[2] + .25], BC = [Q.l2Up + .12, S[3] + .25], CD = [Q.l1Up, Q.l1Up + .6]
+const PUSH = [S[4], S[4] + .5], PULL = [c(4, 2) - .45, c(4, 2) + .15], HOME = [S[5], S[5] + .7]
+function shotCam(t) {
+  if (t < PULL[0]) return zoom(PAGE, CLOSE, seg(t, ...PUSH))
+  if (t < HOME[0]) return zoom(CLOSE, FULL, seg(t, ...PULL))
+  return zoom(FULL, HERO, seg(t, ...HOME))
+}
+function padCam(t) {
+  const z = 1 + .03 * seg(t, c(1, 1), AB[0], smooth), a = [A[0] * z, 540 - 320 * A[0] * z, 900.6 - 228 * A[0] * z]
+  if (t < S[2] + 1) return lerp(a, B, seg(t, ...AB))
+  if (t < CD[0]) return lerp(B, C, seg(t, ...BC))
+  if (t < HOME[0]) return lerp(C, D, seg(t, ...CD))
+  const [k, x, y] = shotCam(t)
+  return [k, x + 624.5 * k, y + 379 * k]
+}
+
+/* ---------- draw ---------- */
+window.__seek = (frame) => {
+  const t = frame / Q.FPS // the same division as in cues.js, so "t >= cue" is exact
+  const v = voice(t), tr = travel(t), open = t >= Q.cross && t < Q.l2Up ? 1 : 0
+  const tap = Q.taps.reduce((m, a) => Math.max(m, bump(t, a + -1 / 30)), 0)
+
+  /* headline, badge and caption: one of each at any time */
+  for (let i = 1; i <= 5; i++) {
+    const a = i === 1 ? -9 : S[i], z = i === 5 ? 99 : S[i + 1] - .2
+    for (const [id, d] of [['h' + i, 0], ['b' + i, .06]]) put(id, clamp((t - a - d) / .15) * (1 - clamp((t - z) / .15)), `translateY(${16 * (1 - seg(t, a + d, a + d + .3, enter))}px)`)
+  }
+  $('b5').style.color = mixc('#a9aeba', '#ffffff', hit(t, c(5, 2), .35))
+  const ci = Q.captions.findLastIndex(([a]) => t >= a - (a ? .067 : 0)), [ca, ct] = Q.captions[ci], next = Q.captions[ci + 1]?.[0] ?? 99
+  if ($('cap').dataset.i != ci) { $('cap').dataset.i = ci; $('cap').innerHTML = ct.replace(/\*(.+?)\*/, '<b>$1</b>') }
+  put('cap', (ca ? clamp((t - ca + .1) / .12) : 1) * (1 - .9 * clamp((t - next + .134) / .067)))
+
+  /* controller */
+  const cam3 = padCam(t), quiet = seg(t, c(2, 4) - .1, c(2, 4) + .3, smooth) * (1 - seg(t, Q.l2Up, Q.l2Up + .25, smooth))
+  const visible = t < S[5] ? 1 - seg(t, S[4], S[4] + .22, smooth) : seg(t, HOME[1] - .27, HOME[1] - .08, smooth)
+  put('pad', visible, `translate(${cam3[1]}px,${cam3[2] + 3 * tap}px) scale(${cam3[0]})`)
+
+  /* light bars: dusty 60 %, then full; the recorded voice drives them in scene 2 */
+  const wake = seg(t, Q.sweep + .12, Q.sweep + .5, smooth), talk = smooth((t - S[2]) / .3) * (1 - smooth((t - Q.l2Up - .1) / .4))
+  const gasp = t >= Q.cross && t < Q.cross + .06 ? 1 : 0
+  const base = t < S[2] + 1 ? mix(.6, 1, wake) : .92 + .08 * Math.cos((t - S[5]) * 1.8)
+  const light = gasp ? .22 : mix(base, clamp(.62 + .38 * v), talk), hue = v
+  const glow = mixc('#1f5bff', '#00dcff', hue), body = mixc('#62b8ff', '#00dcff', hue)
+  document.querySelectorAll('.lc').forEach((e) => e.setAttribute('stop-color', glow))
+  document.querySelectorAll('.ls').forEach((e) => { e.setAttribute('stroke', glow); e.style.filter = `drop-shadow(0 0 ${2 + 9 * v * (1 + .5 * quiet)}px ${glow})` })
+  document.querySelectorAll('.lb').forEach((e) => e.setAttribute('stroke', body))
+  document.querySelectorAll('.lo').forEach((e) => e.setAttribute('opacity', light))
+  $('halo').setAttribute('opacity', mix(light, gasp ? .1 : .3 + .5 * v + .4 * quiet * v, talk))
+  const inApp = seg(t, S[4], S[4] + .4) * (1 - seg(t, S[5] + .3, S[5] + .7))
+  const rgb = hex('#1f5bff').map((x, i) => Math.round(mix(x, hex('#00dcff')[i], hue * talk * .7))), g = .2 + .12 * v * talk * (1 + quiet)
+  $('glow').style.background = `radial-gradient(closest-side, ${Array.from({ length: 17 }, (_, i) => { const q = i / 16; return `rgb(${rgb.join(' ')} / ${(g * (1 - q) ** 2 * (1 + 2 * q)).toFixed(4)}) ${(q * 100).toFixed(1)}%` }).join(',')})`
+  put('glow', 1 - .45 * inApp, `translate(${mix(cam3[1] + 320 * cam3[0], 540, inApp)}px,${mix(cam3[2] + 170 * cam3[0], 780, inApp)}px)`)
+
+  /* scene 1: dust is wiped off by one pass of cold light */
+  const sw = clamp((t - Q.sweep) / .5), sx = mix(0, 640, sw)
+  $('dustr').setAttribute('x', t < Q.sweep ? 0 : sx); $('dust').setAttribute('opacity', sw < 1 ? 1 : 0)
+  $('gleam').setAttribute('opacity', t >= Q.sweep && sw < 1 ? 1 : 0)
+  $('gleamr').setAttribute('transform', `translate(${mix(30, 740, sw)} 0) skewX(-14)`)
+  const mood = 1 - seg(t, ...AB)
+  $('lowdark').setAttribute('opacity', mix(1, .6, wake) * mood); $('rimlight').setAttribute('opacity', t < S[5] ? mix(.35, 1, mood) : .5)
+
+  /* triggers, bumpers, sticks */
+  const others = 1 - .3 * quiet
+  $('l2g').setAttribute('transform', `translate(0 ${tr * 9})`); $('l2g').setAttribute('opacity', others)
+  $('l2f').setAttribute('y', 67 - 60 * Math.min(1, tr * 1.22)) // the liquid clears the L2 label at the resting depth; the gauge shows the true value
+  $('r2f').setAttribute('y', 68)
+  $('pad').style.setProperty('--l2a', open ? '#a4dbff' : '#4d9fe8'); $('pad').style.setProperty('--l2b', open ? '#62b8ff' : '#2f7fd0')
+  $('l2s').setAttribute('stroke', tr > .02 ? '#9ad8ff' : LINE); $('l2s').setAttribute('stroke-width', tr > .02 ? 2 : 1.4)
+  $('l2t').setAttribute('fill', tr > .56 ? '#051422' : tr > .02 ? '#ffffff' : '#c3cad6')
+  const key = (i) => { const a = Q.keys + i * .09; return t < a ? 0 : t < a + .2 ? 1 : 1 - smooth((t - a - .2) / .3) }
+  const l1 = seg(t, Q.l1Down - 1 / 30, Q.l1Down + .05, pressE) * (1 - smooth((t - Q.l1Up) / .12))
+  for (const [k, p, q] of [['l', l1, key(8)], ['r', tap, key(9)]]) { $(k + '1o').setAttribute('opacity', Math.max(p, q)); $(k + '1g').setAttribute('transform', `translate(0 ${p * 4})`) }
+  kgs.forEach((e, i) => e.setAttribute('opacity', key(i)))
+  const near = seg(t, S[2] - .1, S[2] + .3, smooth) * (1 - seg(t, ...BC, smooth))
+  $('dpad').setAttribute('opacity', 1 - .75 * near); $('lstick').setAttribute('opacity', 1 - .75 * near)
+  const last = Q.ratchet[7], push = seg(t, Q.ratchet[0] - .22, Q.ratchet[0] - .02, out3) * (1 - spring(t - last - .12))
+  $('rstickcap').setAttribute('transform', `translate(0 ${-11 * push}) scale(1 ${1 - .05 * push})`)
+  const micLit = t < Q.cross ? 0 : 1 - smooth((t - Q.micOff) / .1)
+  $('mled').setAttribute('opacity', micLit * (1 - .55 * hit(t, c(2, 3), .1)) * (.4 + .6 * others))
+  $('edge').setAttribute('opacity', t < S[5] ? 0 : 1 - seg(t, HOME[1], HOME[1] + .3, smooth)) // Edge-only parts, shown just to match the capture
+
+  /* ripples: first ring is already visible on the cue frame */
+  let fx = ''
+  const wave = (t - Q.cross) / .3
+  if (wave >= 0 && wave < 1) fx += `<path d="${L2}" transform="translate(0 ${tr * 9})" stroke="#62b8ff" stroke-width="${mix(3, 16, out3(wave))}" stroke-linejoin="round" opacity="${.6 * (1 - wave)}"/>`
+  for (const a of Q.taps) for (const d of [0, .067]) for (const x of [80, 560]) {
+    const k = (t - a - d) / .28
+    if (k >= 0 && k < 1) fx += `<circle cx="${x}" cy="350" r="${(mix(20, 92, out3(k)) / 1.25).toFixed(2)}" stroke="#62b8ff" stroke-width="${mix(4.5, 2, k).toFixed(2)}" opacity="${((1 - k) ** .8).toFixed(3)}"/>`
+  }
+  $('fx').innerHTML = fx
+
+  /* 2 */
+  const s2 = clamp((t - S[2] - .1) / .2) * (1 - seg(t, Q.l2Up + .12, Q.l2Up + .3, smooth))
+  put('gauge', s2 * others)
+  $('bar').style.transform = `translateX(${(tr - 1) * 800}px)`; $('bar').style.background = open ? '#85cbff' : '#2f8fe8'
+  $('num').textContent = `${Math.round(tr * 100)}%`; $('num').style.color = open ? '#85cbff' : '#eceef2'
+  $('mark').style.background = $('tl').style.color = open ? '#ffffff' : '#8a91a0'
+  put('fnbox', s2 * others)
+  const down = t < Q.cross - 1 / 30 ? 0 : t < Q.l2Up ? seg(t, Q.cross - 1 / 30, Q.cross + .047, pressE) : 1 - spring(t - Q.l2Up), pulse = hit(t, c(2, 3), .14)
+  $('fn').style.transform = `translateY(${6 * down}px)`
+  $('fn').style.color = open ? mixc('#8fd2ff', '#ffffff', pulse) : '#eceef2'; $('fn').style.borderColor = open ? '#62b8ff' : 'rgb(255 255 255 / .18)'
+  $('fn').style.boxShadow = `inset 0 1px 0 rgb(255 255 255 / .14), 0 0 ${open * (22 + 30 * pulse)}px rgb(98 184 255 / ${open * (.28 + .5 * pulse)})`
+  const sp = smooth((t - Q.cross) / .12) * (1 - seg(t, Q.l2Up + .12, Q.l2Up + .28, smooth))
+  put('spec', sp * others); put('hzv', sp * others)
+  bars.forEach((b, i) => { const h = clamp(8 + 172 * voice(t - Math.abs(i - 8) * .0025) * weight(i), 8, 180); b.setAttribute('height', h); b.setAttribute('y', 90 - h / 2) })
+
+  /* 3a: switcher */
+  const s3 = clamp((t - S[3] - .12) / .2) * (1 - seg(t, Q.l1Up + .02, Q.l1Up + .17))
+  for (const [k, p] of [['l', l1], ['r', tap]]) {
+    put('p' + k, s3, `translateY(${3 * p}px)`)
+    const e = $('p' + k)
+    e.style.background = mixc('#20232b', '#62b8ff', p); e.style.color = p > .4 ? '#051422' : '#eceef2'; e.style.borderColor = mixc('#4a505d', '#a4dbff', p)
+    $(k === 'l' ? 'll' : 'lr').setAttribute('stroke', mixc('#4a505d', '#62b8ff', p))
+  }
+  put('leads', s3)
+  const T = Q.taps, pop = T[0] - 1 / 30
+  put('panel', clamp((t - pop) / .067) * (1 - seg(t, Q.l1Up + .06, Q.l1Up + .24, smooth)), `scale(${mix(.94, 1, seg(t, pop, pop + .13, enter))})`)
+  const pos = 1 + spring(t - T[1] + 1 / 30) + spring(t - T[2] + 1 / 30), idx = t >= T[2] ? 3 : t >= T[1] ? 2 : 1
+  $('sel').style.transform = $('selb').style.transform = `translateX(${pos * 140}px)`
+  $('sel').style.background = `rgb(167 139 250 / ${.16 + .4 * hit(t, Q.l1Up, .08) + .16 * tap})`
+  $('appname').textContent = ART[idx][0]; $('appname').style.left = `${-1 + idx * 140}px`
+
+  /* 3b: the browser icon opens into the README; the ratchet scrolls it */
+  const o = seg(t, Q.l1Up, Q.l1Up + .45), rect = lerp([624, 484, 112, 112, 26], [140, 460, 800, 550, 28], o)
+  put('card', t < Q.l1Up ? 0 : 1 - seg(t, S[4], S[4] + .25, smooth))
+  Object.assign($('card').style, { left: rect[0] + 'px', top: rect[1] + 'px', width: rect[2] + 'px', height: rect[3] + 'px', borderRadius: rect[4] + 'px' })
+  $('page').style.transform = `scale(${rect[2] / 800}) translateY(${-scroll(t)}px)`
+  $('veil').style.opacity = 1 - seg(t, Q.l1Up + .08, Q.l1Up + .32, smooth)
+  $('pageshot').style.visibility = t >= S[4] ? 'hidden' : 'inherit'
+  put('dial', seg(t, Q.l1Up + .45, Q.l1Up + .7, smooth) * (1 - seg(t, S[4], S[4] + .2, smooth)))
+  const n = Q.ratchet.filter((a) => t >= a).length, hot = Math.max(0, ...Q.ratchet.map((a) => hit(t, a, .1)))
+  dts.forEach((e, i) => { const on = n && i === n % 24, near2 = n && i < n && i > 0; e.setAttribute('fill', on ? mixc('#62b8ff', '#ffffff', hot) : near2 ? '#2f6fa8' : 'rgb(255 255 255/.2)'); e.setAttribute('height', on ? 24 : 18); e.setAttribute('y', on ? -128 : -122) })
+  $('dp').setAttribute('r', 104 + 34 * (1 - hot)); $('dp').setAttribute('stroke-width', 4 * hot + .01); $('dp').setAttribute('opacity', n ? hot * .8 : 0)
+
+  /* 4: the capture, seen through a rounded window that opens as the camera pulls back */
+  const [k, x, y] = shotCam(t), e4 = seg(t, ...PUSH), e5 = seg(t, ...PULL), eh = seg(t, ...HOME)
+  const win = t < PULL[0] ? lerp([140, 460, 940, 1010, 28], [60, 460, 1020, 1050, 36], e4) : lerp([60, 460, 1020, 1050, 36], [0, 420, 1080, 1100, 36], e5)
+  const mask = eh > 0 ? `linear-gradient(180deg, transparent ${mix(405, 430, eh)}px, #000 ${mix(450, 520, eh)}px, #000 ${mix(1060, 790, eh)}px, transparent ${mix(1110, 880, eh)}px)` : 'none'
+  put('wrap', t < S[4] ? 0 : 1 - seg(t, HOME[1] - .14, HOME[1] + .06, smooth))
+  $('wrap').style.clipPath = `inset(${win[1]}px ${1080 - win[2]}px ${1920 - win[3]}px ${win[0]}px round ${win[4]}px)`
+  $('wrap').style.maskImage = mask
+  $('shot').style.transform = `translate(${x}px,${y}px) scale(${k})`
+  put('frame', t < S[4] ? 0 : 1 - clamp((t - PULL[0]) / .15))
+  Object.assign($('frame').style, { left: win[0] + 'px', top: win[1] + 'px', width: win[2] - win[0] + 'px', height: win[3] - win[1] + 'px', borderRadius: win[4] + 'px' })
+  $('dim').style.opacity = smooth((t - PUSH[1] + .15) / .2) * (1 - smooth((t - PULL[0]) / .4))
+  $('trace').style.visibility = t < c(4, 1) ? 'hidden' : 'inherit'
+  $('trace').style.opacity = 1 - smooth((t - PULL[0] - .1) / .5)
+  $('trace').setAttribute('stroke-dashoffset', 100 * (1 - seg(t, c(4, 1) - 1 / 30, c(4, 1) + .25)))
+  Q.chips.forEach((a, i) => {
+    const b = a - 1 / 30
+    put('chip' + i, clamp((t - b) / .1) * (1 - clamp((t - S[5] + .2) / .15)), `translateY(${16 * (1 - seg(t, b, b + .3, enter))}px)`)
+    $('chip' + i).style.borderColor = `rgb(98 184 255 / ${.22 + .75 * hit(t, a, .3)})`
+  })
+
+  /* 5 */
+  put('name', clamp((t - Q.name) / .15), `translateY(${16 * (1 - seg(t, Q.name, Q.name + .3, enter))}px)`)
+  put('repo', clamp((t - Q.repo + 1 / 30) / .1), `translateY(${16 * (1 - seg(t, Q.repo - 1 / 30, Q.repo + .27, enter))}px)`)
+  put('bubble', clamp((t - Q.bubble) / .08), `scale(${mix(.7, 1, spring(t - Q.bubble + 1 / 30))})`)
+}
+
+document.fonts.load('700 40px Inter')
+window.__ready = Promise.all([document.fonts.load('700 40px Inter'), new Promise((r) => document.readyState === 'complete' ? r() : addEventListener('load', r)), ...['img', 'icon', 'demo', 'pageshot'].map((i) => $(i).decode())])
+  .then(() => document.querySelector('iframe').contentDocument?.fonts.ready).then(() => { window.__seek(0); return true })
+const p = new URLSearchParams(location.search)
+if (p.has('t')) window.__ready.then(() => window.__seek(Math.round(+p.get('t') * Q.FPS)))
+</script>
+</html>
