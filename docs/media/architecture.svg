@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="500" viewBox="0 0 1280 500" role="img" aria-labelledby="t d" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="t">DS Control RS architecture</title>
+  <desc id="d">Tauri 2 UI on top of a single-process Rust control engine with Bluetooth audio and USB voice-coil bridges.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#12151e"/><stop offset="1" stop-color="#0b0d12"/></linearGradient>
+    <linearGradient id="border" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.2"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.08"/><stop offset="1" stop-color="#fff" stop-opacity="0.12"/></linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b202c"/><stop offset="1" stop-color="#141822"/></linearGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="12" cy="12" r="1" fill="#fff" fill-opacity="0.07"/></pattern>
+    <clipPath id="frame"><rect width="1280" height="500" rx="24"/></clipPath>
+    <radialGradient id="g1" ><stop offset="0" stop-color="#2563eb" stop-opacity="0.42"/><stop offset="0.5" stop-color="#2563eb" stop-opacity="0.13"/><stop offset="1" stop-color="#2563eb" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g2" ><stop offset="0" stop-color="#818cf8" stop-opacity="0.24"/><stop offset="1" stop-color="#818cf8" stop-opacity="0"/></radialGradient>
+    <linearGradient id="hero" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243a"/><stop offset="1" stop-color="#111827"/></linearGradient>
+    <linearGradient id="heroline" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#38bdf8" stop-opacity="0.9"/><stop offset="0.5" stop-color="#2563eb" stop-opacity="0.8"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0.85"/></linearGradient>
+  </defs>
+  <g clip-path="url(#frame)">
+  <rect width="1280" height="500" fill="url(#bg)"/>
+  <ellipse cx="640" cy="260" rx="720" ry="290" fill="url(#g1)"/><ellipse cx="1160" cy="480" rx="420" ry="240" fill="url(#g2)"/><rect width="1280" height="500" fill="url(#dots)"/>
+  <text x="40" y="54" font-size="28" fill="#eef2f8" font-weight="700" letter-spacing="-0.4">Lean Native Architecture</text>
+  <rect x="778" y="27" width="462" height="36" rx="18" fill="#fff" fill-opacity="0.05" stroke="#fff" stroke-opacity="0.14" stroke-width="1" />
+  <text x="1009" y="50" font-size="14.5" fill="#c0cadb" font-weight="500" text-anchor="middle">Unified Rust Engine · Hardware-Verified Drivers</text>
+  <rect x="40" y="82" width="1200" height="62" rx="14" fill="url(#card)" stroke="#fff" stroke-opacity="0.16" stroke-width="1.2" />
+  <rect x="56" y="98" width="30" height="30" rx="8" fill="#818cf8" fill-opacity="0.2" stroke="#818cf8" stroke-opacity="0.45" stroke-width="1" />
+  <g fill="none" stroke="#c7d2fe" stroke-width="1.7" stroke-linejoin="round"><rect x="63" y="105.5" width="16" height="15" rx="2.6"/><path d="M63,110.500H79"/></g>
+  <text x="100" y="119.5" font-size="19" fill="#eef2f8" font-weight="700">Tauri 2 UI</text>
+  <text x="212" y="119" font-size="15" fill="#a3adbf">React 19 · TypeScript · Tailwind v4 · Menu Bar Tray</text>
+  <rect x="848" y="97" width="178" height="32" rx="9" fill="#818cf8" fill-opacity="0.12" stroke="#818cf8" stroke-opacity="0.38" stroke-width="1" />
+  <text x="937" y="117.8" font-size="14" fill="#d3d9fe" font-weight="500" text-anchor="middle" font-family="'SF Mono', ui-monospace, Menlo, Monaco, Consolas, monospace">preferences.json</text>
+  <rect x="1064" y="97" width="160" height="32" rx="9" fill="#818cf8" fill-opacity="0.12" stroke="#818cf8" stroke-opacity="0.38" stroke-width="1" />
+  <text x="1144" y="117.8" font-size="14" fill="#d3d9fe" font-weight="500" text-anchor="middle" font-family="'SF Mono', ui-monospace, Menlo, Monaco, Consolas, monospace">profiles.json</text>
+  <text x="1045" y="118.5" font-size="16" fill="#7d879a" font-weight="500" text-anchor="middle">+</text>
+  <path d="M640,152V170" stroke="#818cf8" stroke-width="2"/><path d="M635,153L640,146L645,153Z M635,169L640,176L645,169Z" fill="#818cf8"/>
+  <text x="658" y="166" font-size="13.5" fill="#b4bdfb" font-weight="500">Tauri IPC · commands + events</text>
+  <rect x="36" y="174" width="1208" height="176" rx="20" fill="#2563eb" fill-opacity="0.13" />
+  <rect x="40" y="178" width="1200" height="168" rx="16" fill="url(#hero)" stroke="url(#heroline)" stroke-opacity="1" stroke-width="1.6" />
+  <circle cx="64" cy="204" r="8" fill="#34d399" fill-opacity="0.22"/><circle cx="64" cy="204" r="4" fill="#34d399"/>
+  <text x="82" y="210.5" font-size="19" fill="#f4f9ff" font-weight="700">Rust Control Engine</text>
+  <text x="286" y="210" font-size="14.5" fill="#8fd3f8" font-weight="500" font-family="'SF Mono', ui-monospace, Menlo, Monaco, Consolas, monospace">ds-core + src-tauri</text>
+  <rect x="56" y="226" width="224" height="106" rx="11" fill="#0c111b" fill-opacity="0.85" stroke="#38bdf8" stroke-opacity="0.34" stroke-width="1.1" />
+  <rect x="70" y="240" width="4" height="16" rx="2" fill="#38bdf8" />
+  <text x="83" y="253.8" font-size="16" fill="#eef2f8" font-weight="600">IOKit HID Thread</text>
+  <text x="70" y="277" font-size="14" fill="#a3adbf">BT / USB dual-link dedup</text>
+  <text x="70" y="296.5" font-size="14" fill="#a3adbf">Seize + 50 ms lend</text>
+  <text x="70" y="316" font-size="14" fill="#a3adbf">Zero-queue BT mic path</text>
+  <rect x="292" y="226" width="224" height="106" rx="11" fill="#0c111b" fill-opacity="0.85" stroke="#a78bfa" stroke-opacity="0.34" stroke-width="1.1" />
+  <rect x="306" y="240" width="4" height="16" rx="2" fill="#a78bfa" />
+  <text x="319" y="253.8" font-size="16" fill="#eef2f8" font-weight="600">Input Mapper</text>
+  <text x="306" y="277" font-size="14" fill="#a3adbf">25 inputs, no blacklist</text>
+  <text x="306" y="296.5" font-size="14" fill="#a3adbf">L1 + R1 app switcher</text>
+  <text x="306" y="316" font-size="14" fill="#a3adbf">Analog hysteresis</text>
+  <rect x="528" y="226" width="224" height="106" rx="11" fill="#0c111b" fill-opacity="0.85" stroke="#f59e0b" stroke-opacity="0.34" stroke-width="1.1" />
+  <rect x="542" y="240" width="4" height="16" rx="2" fill="#f59e0b" />
+  <text x="555" y="253.8" font-size="16" fill="#eef2f8" font-weight="600">Adaptive Output</text>
+  <text x="542" y="277" font-size="14" fill="#a3adbf">Merged light + triggers</text>
+  <text x="542" y="296.5" font-size="14" fill="#a3adbf">Single write point</text>
+  <text x="542" y="316" font-size="14" fill="#a3adbf">Voice coils always on</text>
+  <rect x="764" y="226" width="224" height="106" rx="11" fill="#0c111b" fill-opacity="0.85" stroke="#34d399" stroke-opacity="0.34" stroke-width="1.1" />
+  <rect x="778" y="240" width="4" height="16" rx="2" fill="#34d399" />
+  <text x="791" y="253.8" font-size="16" fill="#eef2f8" font-weight="600">Audio &amp; Mic Policy</text>
+  <text x="778" y="277" font-size="14" fill="#a3adbf">3 mic-open modes</text>
+  <text x="778" y="296.5" font-size="14" fill="#a3adbf">300–3400 Hz loudness</text>
+  <text x="778" y="316" font-size="14" fill="#a3adbf">Adaptive noise floor</text>
+  <rect x="1000" y="226" width="224" height="106" rx="11" fill="#0c111b" fill-opacity="0.85" stroke="#818cf8" stroke-opacity="0.34" stroke-width="1.1" />
+  <rect x="1014" y="240" width="4" height="16" rx="2" fill="#818cf8" />
+  <text x="1027" y="253.8" font-size="16" fill="#eef2f8" font-weight="600">CGEvent Injector</text>
+  <text x="1014" y="277" font-size="14" fill="#a3adbf">Standalone Fn / Cmd</text>
+  <text x="1014" y="296.5" font-size="14" fill="#a3adbf">Multi-display safe</text>
+  <text x="1014" y="316" font-size="14" fill="#a3adbf">No cursor jumps</text>
+  <path d="M330,354V374" stroke="#38bdf8" stroke-width="2"/><path d="M325,355L330,348L335,355Z M325,373L330,380L335,373Z" fill="#38bdf8"/>
+  <text x="348" y="369" font-size="13.5" fill="#93d9fb" font-weight="500">XPC · shared memory</text>
+  <path d="M950,354V374" stroke="#f59e0b" stroke-width="2"/><path d="M945,355L950,348L955,355Z M945,373L950,380L955,373Z" fill="#f59e0b"/>
+  <text x="968" y="369" font-size="13.5" fill="#f8cd85" font-weight="500">stdin / stdout frames · HID reports</text>
+  <rect x="40" y="382" width="592" height="94" rx="14" fill="url(#card)" stroke="#38bdf8" stroke-opacity="0.42" stroke-width="1.2" />
+  <circle cx="60" cy="399.500" r="4" fill="#38bdf8"/>
+  <text x="72" y="404.5" font-size="15" fill="#eef2f8" font-weight="700">Bluetooth Audio Path</text>
+  <rect x="54" y="416" width="226" height="48" rx="10" fill="#0c111b" fill-opacity="0.85" stroke="#38bdf8" stroke-opacity="0.3" stroke-width="1.1" />
+  <text x="68" y="437" font-size="14" fill="#eef2f8" font-weight="600" font-family="'SF Mono', ui-monospace, Menlo, Monaco, Consolas, monospace">ds-audiod</text>
+  <text x="68" y="455" font-size="13" fill="#a3adbf">Root XPC · 7.5 ms console mode</text>
+  <path d="M288,440H314" stroke="#38bdf8" stroke-width="2"/><path d="M289,435L282,440L289,445Z M313,435L320,440L313,445Z" fill="#38bdf8"/>
+  <rect x="322" y="416" width="296" height="48" rx="10" fill="#0c111b" fill-opacity="0.85" stroke="#38bdf8" stroke-opacity="0.3" stroke-width="1.1" />
+  <text x="336" y="437" font-size="14" fill="#eef2f8" font-weight="600" font-family="'SF Mono', ui-monospace, Menlo, Monaco, Consolas, monospace">DSControlNextAudio.driver</text>
+  <text x="336" y="455" font-size="13" fill="#a3adbf">CoreAudio HAL · Opus · lock-free SPSC</text>
+  <rect x="648" y="382" width="592" height="94" rx="14" fill="url(#card)" stroke="#f59e0b" stroke-opacity="0.42" stroke-width="1.2" />
+  <circle cx="668" cy="399.500" r="4" fill="#f59e0b"/>
+  <text x="680" y="404.5" font-size="15" fill="#eef2f8" font-weight="700">USB / BT Voice-Coil Path</text>
+  <rect x="662" y="416" width="330" height="48" rx="10" fill="#0c111b" fill-opacity="0.85" stroke="#f59e0b" stroke-opacity="0.3" stroke-width="1.1" />
+  <text x="676" y="437" font-size="14" fill="#eef2f8" font-weight="600" font-family="'SF Mono', ui-monospace, Menlo, Monaco, Consolas, monospace">ds-coils</text>
+  <text x="676" y="455" font-size="13" fill="#a3adbf">Isolated · 4ch AUHAL Ch 3/4 · No AirPods hijack</text>
+  <rect x="1004" y="416" width="222" height="48" rx="10" fill="#0c111b" fill-opacity="0.85" stroke="#a78bfa" stroke-opacity="0.3" stroke-width="1.1" />
+  <text x="1018" y="437" font-size="14" fill="#eef2f8" font-weight="600">BT 3 kHz Coil Composer</text>
+  <text x="1018" y="455" font-size="13" fill="#a3adbf">In-engine · Bluetooth haptics</text>
+  </g>
+  <rect x="0.75" y="0.75" width="1278.5" height="498.5" rx="23.25" fill="none" stroke="url(#border)" stroke-width="1.5"/>
+</svg>

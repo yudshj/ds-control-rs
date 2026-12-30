@@ -1,10 +1,39 @@
-# DS Control RS
+<p align="center">
+  <img src="docs/media/hero-banner.svg" alt="DS Control RS — Native Rust + Tauri 2 DualSense Desktop Controller for macOS" width="100%" />
+</p>
 
-[简体中文](README.zh-Hans.md)
+<p align="center">
+  <strong>English</strong> · <a href="README.zh-Hans.md">简体中文</a>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="#demo">Demo</a> · <a href="#key-features">Features</a> · <a href="#default-ergonomic-layout">Layout</a> · <a href="#architecture">Architecture</a> · <a href="#build--local-installation">Build</a>
+</p>
 
-A lean, native **macOS (Apple Silicon)** desktop controller suite for **Sony DualSense** and **DualSense Edge**, built with **Rust + Tauri 2**.
+<p align="center">
+  A lean, native <strong>macOS (Apple Silicon)</strong> desktop controller suite for <strong>Sony DualSense</strong> and <strong>DualSense Edge</strong>, built with <strong>Rust + Tauri 2</strong>.<br />
+  Bluetooth virtual mic &amp; speaker · 7.5 ms low-latency link · Adaptive triggers · Dual voice-coil haptics · Voice-reactive lightbar · Zero-blacklist key mapper.
+</p>
 
-Turn your DualSense into a responsive, tactile macOS productivity controller—complete with Bluetooth virtual microphone & speaker support, 7.5 ms low-latency wireless link tuning, adaptive trigger resistance, voice-coil haptics, voice-reactive lightbar effects, and a zero-blacklist key mapper.
+---
+
+## Demo
+
+<p align="center">
+  <a href="docs/media/promo.mp4">
+    <img src="docs/media/demo.gif" alt="DS Control RS promo reel — Hold L2 to speak, L1+R1 Cmd+Tab App Switcher, and 7.5 ms live interface" width="100%" />
+  </a>
+</p>
+
+<p align="center">
+  <sub>12 s feature reel · <a href="docs/media/promo.mp4">Watch full 1280×720 30 fps MP4 (1.7 MB)</a> · ~2–3% steady CPU · ~70 MB RAM</sub>
+</p>
+
+---
+
+## Live Interface
+
+<p align="center">
+  <img src="docs/media/preview-overview.png" alt="DS Control RS live overview running on macOS with Bluetooth 7.5 ms link active" width="92%" />
+</p>
 
 ---
 
@@ -26,12 +55,19 @@ Turn your DualSense into a responsive, tactile macOS productivity controller—c
   - All 25 DualSense & DualSense Edge inputs (including analog `L2`/`R2` thresholds with hysteresis) support `Tap`, `Hold`, `Double-Tap`, and `Chord`.
   - Per-app profiles with automatic **Game Passthrough** (releases `seize` and turns off custom triggers when switching to games).
   - **Transient `L1 + R1` App Switcher**: hold `L1` and tap `R1` to open macOS `⌘ + Tab` with zero delay; release `L1` immediately to quick-swap, or keep holding `L1` and tap `R1`/`→` (next), `←`/`□` (previous `⇧+Tab`), `○` (`Esc` cancel).
-- **Lightweight Tauri 2 Interface**
-  - 5 focused views (*Overview*, *Bindings*, *Feel & Light*, *Audio & Mic*, *Settings*), live DualSense SVG visualizer with ambient lightbar glow, standalone modifier buttons (`Fn`/`Cmd`/`Shift`/`Alt`/`Ctrl`), independent `preferences.json` / `profiles.json` storage, and instant English / 简体中文 switching (~2–3% steady CPU, ~70 MB RAM).
+- **Clean Tauri 2 Interface**
+  - 5 focused views (*Overview*, *Bindings*, *Feel & Light*, *Audio & Mic*, *Settings*), live DualSense SVG visualizer with ambient lightbar glow, standalone modifier buttons (`Fn`/`Cmd`/`Shift`/`Alt`/`Ctrl`), independent `preferences.json` / `profiles.json` storage, and instant English / 简体中文 switching.
 
 ---
 
 ## Default Ergonomic Layout
+
+<p align="center">
+  <img src="docs/media/layout-map.svg" alt="DS Control RS default ergonomic DualSense layout map" width="100%" />
+</p>
+
+<details>
+<summary><strong>Full default binding reference table</strong></summary>
 
 | Input | Gesture | Default Action | Notes |
 | --- | --- | --- | --- |
@@ -50,9 +86,15 @@ Turn your DualSense into a responsive, tactile macOS productivity controller—c
 | `Mute` | Tap | Toggle Mic | Syncs with controller Mic LED |
 | `PS` | Hold | Toggle Desktop Control | Always reachable even while paused |
 
+</details>
+
 ---
 
-## Project Structure
+## Architecture
+
+<p align="center">
+  <img src="docs/media/architecture.svg" alt="DS Control RS native Rust and Tauri 2 architecture diagram" width="100%" />
+</p>
 
 ```text
 ds-control-rs/
@@ -72,7 +114,7 @@ ds-control-rs/
 
 ---
 
-## Build & Local Installation (macOS 14+, Apple Silicon)
+## Build & Local Installation
 
 ### Prerequisites
 - macOS 14+ (Apple Silicon recommended)

@@ -1,10 +1,39 @@
-# DS Control RS
+<p align="center">
+  <img src="docs/media/hero-banner.svg" alt="DS Control RS — macOS 原生 Rust + Tauri 2 DualSense 手柄桌面控制工具" width="100%" />
+</p>
 
-[English](README.md)
+<p align="center">
+  <a href="README.md">English</a> · <strong>简体中文</strong>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="#效果演示">效果演示</a> · <a href="#核心特性">核心特性</a> · <a href="#出厂默认人体工学键位">默认键位</a> · <a href="#系统架构">系统架构</a> · <a href="#本地构建与安装">本地构建</a>
+</p>
 
-基于 **Rust + Tauri 2** 打造的轻量、原生 **macOS（Apple Silicon）** Sony DualSense / DualSense Edge 手柄桌面控制工具。
+<p align="center">
+  基于 <strong>Rust + Tauri 2</strong> 打造的轻量、原生 <strong>macOS（Apple Silicon）</strong> Sony DualSense / DualSense Edge 手柄桌面控制工具。<br />
+  蓝牙虚拟麦与扬声器 · 7.5 ms 低延迟链路 · 自适应扳机 · 双音圈触觉 · 灯条随人声律动 · 零黑名单自由映射。
+</p>
 
-将 DualSense 手柄变成低延迟、强触觉反馈的 macOS 日常办公与语音输入外设——支持蓝牙虚拟麦克风/扬声器、7.5 ms 低延迟无线链路、自适应扳机阻尼、双音圈细腻触觉、灯条随人声律动、零黑名单键位映射以及人体工学 `⌘ + Tab` 应用切换器。
+---
+
+## 效果演示
+
+<p align="center">
+  <a href="docs/media/promo.mp4">
+    <img src="docs/media/demo.gif" alt="DS Control RS 宣传演示 — L2 按住说话、L1+R1 切换应用与 7.5 ms 真机界面" width="100%" />
+  </a>
+</p>
+
+<p align="center">
+  <sub>12 秒功能短片 · <a href="docs/media/promo.mp4">查看 1280×720 30 fps 高清 MP4（1.7 MB）</a> · 稳态约 2–3% CPU · ~70 MB 内存</sub>
+</p>
+
+---
+
+## 实机界面预览
+
+<p align="center">
+  <img src="docs/media/preview-overview.png" alt="DS Control RS 在 macOS 下通过 7.5 ms 蓝牙链路实机运行总览页" width="92%" />
+</p>
 
 ---
 
@@ -27,11 +56,18 @@
   - 支持按前台 App 自动切换 Profile 以及 **游戏直通模式**（切入游戏自动释放独占并关闭自定义扳机）。
   - **按住 `L1` + 点按 `R1`** 零延迟唤出 macOS `⌘ + Tab` 应用切换器：马上松手秒切回上一个 App；持续按住 `L1` 点 `R1`/`→` 向后循环、`←`/`□` 反向 `⇧+Tab` 回退、`○`（`Esc`）取消，松开 `L1` 释放 `⌘` 确认。
 - **清爽高效的 Tauri 2 原生界面**
-  - 5 个精简视图（总览、键位与配置、手感与灯光、音频与麦克风、通用设置），对称真机比例 DualSense SVG 实时遥测与环境灯条光晕、`preferences.json` / `profiles.json` 独立存储、中/英即时切换（稳态约 2–3% CPU、70 MB 内存）。
+  - 5 个精简视图（总览、键位与配置、手感与灯光、音频与麦克风、通用设置），对称真机比例 DualSense SVG 实时遥测与环境灯条光晕、`preferences.json` / `profiles.json` 独立存储、中/英即时切换。
 
 ---
 
 ## 出厂默认人体工学键位
+
+<p align="center">
+  <img src="docs/media/layout-map.svg" alt="DS Control RS 出厂默认人体工学键位图" width="100%" />
+</p>
+
+<details>
+<summary><strong>展开完整默认键位对照表</strong></summary>
 
 | 按键 | 手势 | 默认动作 | 说明 |
 | --- | --- | --- | --- |
@@ -50,9 +86,15 @@
 | `静音键` | 短按 | 开关麦克风 | 同步手柄静音灯 |
 | `PS` | 长按 | 暂停 / 恢复桌面控制 | 暂停状态下仍可随时恢复 |
 
+</details>
+
 ---
 
-## 目录结构
+## 系统架构
+
+<p align="center">
+  <img src="docs/media/architecture.svg" alt="DS Control RS 原生 Rust 与 Tauri 2 系统架构图" width="100%" />
+</p>
 
 ```text
 ds-control-rs/
@@ -72,7 +114,7 @@ ds-control-rs/
 
 ---
 
-## 本地构建与安装（macOS 14+ / Apple Silicon）
+## 本地构建与安装
 
 ```bash
 # 1. 构建前端资源
