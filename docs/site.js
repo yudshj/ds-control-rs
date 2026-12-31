@@ -502,9 +502,9 @@
       if (!c) {
         const sign = Math.random() < 0.5 ? 1 : -1
         const y0 = 96 + rand(-8, 8)
-        const y1 = 96 + sign * rand(22, 32)
-        const y2 = 96 - sign * rand(20, 30)
-        const y3 = 96 + sign * rand(14, 24)
+        const y1 = 96 + sign * rand(16, 24)
+        const y2 = 96 - sign * rand(15, 23)
+        const y3 = 96 + sign * rand(11, 18)
         const y4 = 100 // vortex centre at Mac mini
         const xs = [598, rand(658, 682), rand(732, 760), rand(812, 836), 894]
         const ys = [y0, y1, y2, y3, y4]
@@ -534,9 +534,9 @@
     let grow = 1
     let shown = ''
     let activeStep = -1
-    let baseSize = 44
-    let baseLs = 5
-    let poemLen = 220
+    let baseSize = 26
+    let baseLs = 5.5
+    let poemLen = 180
     let lastS = 2.0
     let start = 0
     let raf = 0
@@ -563,20 +563,20 @@
       if (text !== shown) {
         shown = text
         const chars = [...text].length
-        baseLs = zh ? (chars > 5 ? 2.5 : 4.5) : 0
-        baseSize = zh ? 43 : 40
+        baseLs = zh ? (chars > 5 ? 4 : 6) : 0.5
+        baseSize = zh ? 26 : 25
         tpaths.forEach((tp) => { tp.textContent = text })
         poems.forEach((p) => {
           p.setAttribute('font-size', baseSize)
           p.style.letterSpacing = zh ? `${baseLs}px` : ''
         })
         const len = text ? tpaths[1].getComputedTextLength() : 0
-        if (len > 272) {
-          baseSize = fx(baseSize * (272 / len))
+        if (len > 260) {
+          baseSize = fx(baseSize * (260 / len))
           poems.forEach((p) => p.setAttribute('font-size', baseSize))
-          poemLen = 272
+          poemLen = 260
         } else {
-          poemLen = len || 200
+          poemLen = len || 180
         }
       }
       const midLen = Math.max(296, c.len - LEAD * 2)
@@ -584,10 +584,10 @@
       const endOff = LEAD + midLen + poemLen / 2 + 14
       const q = calm ? 0.5 : suction(progress)
       const off = startOff + q * (endOff - startOff)
-      /* As the vortex pulls harder near Mac mini, compress letter spacing & scale down slightly. */
-      const pull = calm ? 0 : Math.pow(clamp((q - 0.52) / 0.48), 1.5)
-      const sz = fx(baseSize * (1 - 0.24 * pull))
-      const ls = zh ? fx(baseLs * (1 - 0.7 * pull)) : 0
+      /* As the vortex pulls harder near Mac mini, taper size gently without cramping glyphs. */
+      const pull = calm ? 0 : Math.pow(clamp((q - 0.55) / 0.45), 1.5)
+      const sz = fx(baseSize * (1 - 0.22 * pull))
+      const ls = zh ? fx(baseLs * (1 - 0.32 * pull)) : 0.5
       poems.forEach((p) => {
         p.setAttribute('font-size', sz)
         if (zh) p.style.letterSpacing = `${ls}px`
@@ -618,7 +618,7 @@
       outs.forEach((p) => {
         const o = +p.dataset.out
         p.setAttribute('d', c.vis)
-        p.setAttribute('transform', o === 2 ? `translate(0 ${fx(12 + 4 * Math.sin(ph * 0.7))})` : 'translate(0 18)')
+        p.setAttribute('transform', o === 2 ? `translate(0 ${fx(10 + 3 * Math.sin(ph * 0.7))})` : 'translate(0 14)')
       })
       outWrap.style.opacity = ((built ? 1 : soft(s, 0.55, 0.85)) * (0.34 + 0.22 * Math.sin(q * Math.PI))).toFixed(3)
       l2.style.transform = `translateY(${(6 * held).toFixed(2)}px)`
