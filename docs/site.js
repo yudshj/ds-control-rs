@@ -451,14 +451,14 @@
       <g class="p">${drawPad(352.2, 13.5, 0.384)}</g>
       <g id="t-outs"><path class="out bloom" data-out="1"/><path class="out" data-out="1"/><path class="out o2" data-out="2"/></g>
       <g mask="url(#ts-vm)"><g id="t-poems"><text class="poem halo" x="746" y="96"></text><text class="poem" x="746" y="96"></text></g></g>
-      <g class="p">${drawMac(985, 101, 142, -27, 24)}</g></svg>`
+      <g class="p"><g id="t-mac">${drawMac(985, 101, 142, -27, 24)}</g></g></svg>`
 
     const svg = $('#t-svg')
     const actors = $$('.p', svg)
     const silks = $$('[data-silk]', svg)
     const outs = $$('[data-out]', svg)
     const poems = $$('.poem', svg)
-    const [l2, lamps, led, ledg, silkWrap, outWrap, poemWrap] = ['l2', 'lamps', 'led', 'ledg', 'silks', 'outs', 'poems'].map((id) => $(`#t-${id}`))
+    const [l2, lamps, led, ledg, silkWrap, outWrap, poemWrap, macBody] = ['l2', 'lamps', 'led', 'ledg', 'silks', 'outs', 'poems', 'mac'].map((id) => $(`#t-${id}`))
     const VERSES = [
       ['明月几时有', 'Sing, O Muse'],
       ['明月松间照', 'Tell me, Muse'],
@@ -467,18 +467,31 @@
     ]
     const SILK = [[30, 15.5, 0], [23, 13.5, 1.25], [17, 17, 2.5]]
     const soft = (s, a, b) => { const k = clamp((s - a) / (b - a)); return k * k * (3 - 2 * k) }
+    /* Analytical underdamped spring: 0 -> 1 with physical overshoot and natural settling. */
+    const spring = (t, w = 6.2, z = 0.64) => {
+      if (t <= 0) return 0
+      const k = Math.sqrt(1 - z * z)
+      const wd = w * k
+      return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z / k) * Math.sin(wd * t))
+    }
+    /* Damped spring impulse (0 -> peak -> settle back to 0) for tactile hardware recoil. */
+    const bump = (t, w = 14, z = 0.48) => {
+      if (t <= 0) return 0
+      const wd = w * Math.sqrt(1 - z * z)
+      return Math.exp(-z * w * t) * Math.sin(wd * t)
+    }
     const pathOf = (x0, x1, fn, N = 96) => {
       let d = ''
       for (let i = 0; i <= N; i++) { const k = i / N; d += `${i ? 'L' : 'M'}${fx(x0 + k * (x1 - x0))} ${fx(fn(k))}` }
       return d
     }
     const OPEN = 3.0 // seconds of the opening
-    const EVERY = 4.6 // one continuous cadence from the first frame onward
+    const EVERY = 3.6 // one continuous spring cadence from the first frame onward
     let opening = root.classList.contains('intro')
     let grow = 1
     let shown = ''
     let poemLen = 220
-    let lastS = 2.2
+    let lastS = 1.6
     let start = 0
     let raf = 0
     const syncScale = () => {
@@ -507,7 +520,8 @@
       }
       /* Span from fully hidden left of x=598 to fully absorbed right of x=894. */
       const span = 148 + poemLen / 2 + 16
-      const dx = (clamp(progress) - 0.5) * 2 * span
+      /* Allow spring overshoot past 0/1 to express genuine physical inertia through the feathered mask. */
+      const dx = (progress - 0.5) * 2 * span
       poemWrap.setAttribute('transform', `translate(${fx(dx)} 0)`)
     }
     /** Draw second `s`; `built` skips the intro build-up. */
@@ -519,10 +533,10 @@
       const ph = calm ? 1.15 : s * 5
       const loud = calm
         ? 1
-        : soft(u, 0.0, 0.45) * (1 - soft(u, 2.4, 3.2)) * (0.55 + 0.45 * Math.abs(Math.sin(s * 5.2) * Math.cos(s * 2.1)))
+        : soft(u, 0.0, 0.35) * (1 - soft(u, 1.9, 2.6)) * (0.55 + 0.45 * Math.abs(Math.sin(s * 5.2) * Math.cos(s * 2.1)))
       const held = calm ? 1 : clamp(loud * 2.2)
-      const sFront = built ? 1 : clamp((s - 0.2) / 0.5)
-      const oFront = built ? 1 : clamp((s - 0.85) / 0.55)
+      const sFront = built ? 1 : clamp(spring(s - 0.15, 7.5, 0.82))
+      const oFront = built ? 1 : clamp(spring(s - 0.7, 7.0, 0.82))
       silks.forEach((p) => {
         const [a, fr, o] = SILK[p.dataset.silk]
         p.setAttribute('d', pathOf(126, 126 + 226 * sFront, (k) => 96 + 4 * k + a * (0.06 + 0.94 * loud) * Math.sin(k * Math.PI) ** 1.6 * Math.sin(k * fr - ph + o)))
@@ -532,19 +546,24 @@
         p.setAttribute('d', pathOf(590, 590 + 310 * oFront, (k) => 136 + (o === 1 ? 3.5 : -5) * (1 - k) ** 1.5 * Math.sin(k * 15 - ph + o)))
       })
       silkWrap.style.opacity = built ? 1 : soft(s, 0.15, 0.35)
-      outWrap.style.opacity = built ? 1 : soft(s, 0.8, 1.05)
-      const progress = calm ? 0.5 : clamp((u - 0.15) / (EVERY - 0.45))
+      outWrap.style.opacity = built ? 1 : soft(s, 0.7, 0.95)
+      /* Two-stage physical spring relay: launches cleanly out of the controller with subtle overshoot,
+       * then springs straight into Mac mini without a dead linear crawl. */
+      const progress = calm ? 0.5 : (0.5 * spring(u - 0.08, 6.2, 0.64) + 0.5 * spring(u - 1.48, 5.8, 0.70))
       setPoem(t(VERSES[idx]), progress)
-      l2.style.transform = `translateY(${(6 * held).toFixed(2)}px)`
+      const l2Spring = calm ? 1 : clamp(spring(u, 11, 0.62) * (1 - spring(u - 1.8, 9, 0.72)), 0, 1.15)
+      l2.style.transform = `translateY(${(6 * l2Spring).toFixed(2)}px)`
       lamps.style.opacity = (0.45 + 0.55 * held).toFixed(3)
-      const arriving = soft(progress, 0.58, 0.82) * (1 - soft(progress, 0.92, 1.0))
+      const macRecoil = calm ? 0 : bump(u - 1.92, 13, 0.48)
+      macBody.setAttribute('transform', macRecoil ? `translate(${fx(4.2 * macRecoil)} 0)` : '')
+      const arriving = clamp(soft(progress, 0.62, 0.88) * (1 - soft(u, 2.75, 3.25)) + Math.max(0, macRecoil))
       const macPulse = calm ? 1 : (0.32 + 0.68 * arriving)
-      led.style.opacity = (built || s > 1.2) ? macPulse.toFixed(3) : 0
-      ledg.style.opacity = (built || s > 1.2) ? (macPulse * 0.95).toFixed(3) : 0
+      led.style.opacity = (built || s > 1.0) ? macPulse.toFixed(3) : 0
+      ledg.style.opacity = (built || s > 1.0) ? (macPulse * 0.95).toFixed(3) : 0
       actors.forEach((a, i) => {
-        const k = built ? 1 : soft(s, i * 0.45, i * 0.45 + 0.4)
-        a.style.opacity = k
-        a.style.transform = `translateY(${(10 * (1 - k)).toFixed(2)}px)`
+        const k = built ? 1 : spring(s - i * 0.32, 7.6, 0.66)
+        a.style.opacity = clamp(k)
+        a.style.transform = `translateY(${fx(14 * (1 - k))}px)`
       })
     }
     onLang.push(() => {
@@ -582,7 +601,7 @@
         syncScale()
         root.classList.add('rise')
         root.classList.remove('intro')
-        setTimeout(() => root.classList.remove('rise'), 1100)
+        setTimeout(() => root.classList.remove('rise'), 1150)
       }
       const begin = () => { timer = setTimeout(settle, OPEN * 1000) }
       place()

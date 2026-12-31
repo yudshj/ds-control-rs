@@ -189,7 +189,10 @@ html[lang='zh-Hans'] h1, html[lang='zh-Hans'] .sec-head h2, html[lang='zh-Hans']
 .intro :is(.top, .rail, .scene, .glow, .sec, h1, .cta, .island, .hint, .pad svg) { opacity: 0 !important; /* scene3d.js writes inline opacity */ }
 .intro :is(.top, .rail, .cta, .stage) { pointer-events: none; }
 .intro :is(.scene, h1, .cta, .island, .hint, .pad svg) { transform: translateY(42vh); }
-.rise :is(.talk, .scene, h1, .cta, .island, .hint, .pad svg) { transition: transform 0.95s cubic-bezier(0.3, 0.9, 0.25, 1), opacity 0.6s ease-out; }
+.rise :is(.talk, .scene, h1, .cta, .island, .hint, .pad svg) {
+  transition: transform 1.05s cubic-bezier(0.22, 1.12, 0.36, 1), opacity 0.55s ease-out;
+  transition-timing-function: linear(0, 0.0435, 0.1482, 0.2833, 0.4265, 0.5633, 0.6851, 0.7875, 0.8693, 0.9316, 0.9765, 1.0068, 1.0253, 1.035, 1.0383, 1.0373, 1.0337, 1.0286, 1.0231, 1.0178, 1.013, 1.0089, 1.0056, 1.0031, 1.0012, 0.9999, 0.9991, 0.9987, 1), ease-out;
+}
 .rise :is(.top, .rail, .glow, .sec) { transition: opacity 0.6s 0.25s ease-out; }
 .cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 24px; }
 .stage { width: 100%; display: flex; flex-direction: column; align-items: center; margin-top: 30px; }
