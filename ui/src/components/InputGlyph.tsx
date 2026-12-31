@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { InputId } from '../lib/api'
-import { cx } from './ui'
+import { cx } from '../lib/cx'
 
 const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
@@ -32,7 +32,7 @@ export const GLYPH_PATHS: Partial<Record<InputId, ReactNode>> = {
   ),
 }
 
-const TEXT: Partial<Record<InputId, string>> = {
+export const GLYPH_TEXT: Partial<Record<InputId, string>> = {
   l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2', l3: 'L3', r3: 'R3', ps: 'PS',
   fn_left: 'Fn L', fn_right: 'Fn R', paddle_left: 'LB', paddle_right: 'RB',
 }
@@ -48,7 +48,7 @@ export function InputGlyph({ id, active }: { id: InputId; active?: boolean }) {
           : 'border-white/[0.11] bg-gradient-to-b from-[#2a2f3b] to-[#1e222b] text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_1.5px_0_rgb(0_0_0/0.65),0_2px_3px_rgb(0_0_0/0.3)]',
       )}
     >
-      {drawing ? <svg viewBox="0 0 16 16" className="size-4" aria-hidden>{drawing}</svg> : TEXT[id]}
+      {drawing ? <svg viewBox="0 0 16 16" className="size-4" aria-hidden>{drawing}</svg> : GLYPH_TEXT[id]}
     </span>
   )
 }

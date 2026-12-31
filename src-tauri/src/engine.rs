@@ -26,13 +26,17 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::{unbounded, Receiver, Sender};
-use ds_core::config::{MediaKey, MouseButton, Preferences, Profile, ProfilesConfig};
+use ds_core::config::{Binding, InputId, MediaKey, MouseButton, Preferences, Profile, ProfilesConfig};
 use ds_core::haptic::{synthesize_cue, HapticCue};
 use ds_core::light::{compute_light, LightFrame, LightInput};
 use ds_core::loudness::VoiceLoudness;
 use ds_core::mapper::{InputMapper, MapperEvent};
 use ds_core::mic_policy::{MicPolicyEngine, MicPolicyInput, MicReason};
 use ds_core::output::PadOutputState;
+use ds_core::overlay::{
+    extra_rows, is_overlay_shortcut, overlay_bindings, OverlayBinding, OverlayCommand, OverlayGate,
+    OverlayInput, OverlaySnapshot,
+};
 use ds_core::protocol::{
     build_bt_audio_config, build_bt_mic_control, build_usb_unlock_report, coil_pcm_from_48k,
     parse_bt_input, parse_usb_input, BluetoothComposer, Buttons, ImuCalibration, InputState,
@@ -45,9 +49,11 @@ use tauri::{AppHandle, Emitter};
 use tracing::{debug, error, info, warn};
 
 use crate::mac::audio_devices::{self, TemporaryInputPin};
+use crate::mac::cursor_scale::{CursorScaleController, PhysicalMouseMonitor};
 use crate::mac::front_app;
 use crate::mac::hid::{HidEvent, HidManager};
 use crate::mac::input::MacInputInjector;
+use crate::mac::overlay;
 use crate::mac::permissions;
 use crate::mac::usb_coils::{UsbCoilsClient, UsbMicMonitor};
 use crate::mac::xpc_audio::XpcAudio;
@@ -55,6 +61,8 @@ use crate::storage::{self, ConfigBundle, Storage};
 
 /// The status event emitted ~30 times per second for the UI.
 pub const STATUS_EVENT: &str = "ds://status";
+/// Snapshot event for the L1 HUD window; sent on changes only.
+pub const L1_OVERLAY_EVENT: &str = "ds://l1-overlay";
 
 /// Cadence of the light/output/status tick (~30 Hz).
 const LIGHT_INTERVAL: Duration = Duration::from_millis(33);
@@ -224,6 +232,8 @@ enum EngineCommand {
     },
     PreferencesUpdated(Preferences),
     ProfilesUpdated(ProfilesConfig),
+    /// Physical mouse or trackpad input detected by the listen-only event tap.
+    PhysicalMouseActivity,
     /// User closed the microphone manually: clear the mapper's latched binding toggle too.
     ClearMicToggle,
     Shutdown,
@@ -341,6 +351,7 @@ struct EngineShared {
     voice_loudness: Arc<Mutex<VoiceLoudness>>,
     config: RwLock<ConfigState>,
     live: RwLock<LiveStatus>,
+    latest_overlay: RwLock<Option<OverlaySnapshot>>,
     desktop_enabled: AtomicBool,
     manual_mic: AtomicBool,
     hal_lease_active: Arc<AtomicBool>,
@@ -416,6 +427,7 @@ impl ControllerEngine {
             voice_loudness,
             config: RwLock::new(config),
             live: RwLock::new(initial_live),
+            latest_overlay: RwLock::new(None),
             desktop_enabled,
             manual_mic,
             hal_lease_active,
@@ -576,6 +588,11 @@ impl ControllerEngine {
         status.desktop_enabled = self.shared.desktop_enabled.load(Ordering::Relaxed);
         status.hal_lease_active = self.shared.hal_lease_active.load(Ordering::Relaxed);
         status
+    }
+
+    /// Latest L1 overlay snapshot, fetched once when the overlay WebView finishes mounting.
+    pub fn latest_overlay_snapshot(&self) -> Option<OverlaySnapshot> {
+        self.shared.latest_overlay.read().clone()
     }
 
     pub fn desktop_enabled(&self) -> bool {
@@ -801,7 +818,15 @@ struct EngineState {
 
     mapper: InputMapper,
     injector: MacInputInjector,
+    cursor_boost: CursorScaleController,
+    mouse_monitor: Option<PhysicalMouseMonitor>,
+    mouse_monitor_retry_at: Option<Instant>,
+    last_mouse_monitor_error_at: Option<Instant>,
     scroll_ratchet: ScrollRatchet,
+    overlay: OverlayGate,
+    /// Content captured when the HUD was armed, and the profile bindings it came from.
+    overlay_content: Vec<OverlayBinding>,
+    overlay_source: Vec<Binding>,
     output: PadOutputState,
     composer: BluetoothComposer,
     mic_policy: MicPolicyEngine,
@@ -917,7 +942,14 @@ fn engine_main(shared: Arc<EngineShared>, cmd_rx: Receiver<EngineCommand>) {
         last_input: None,
         mapper,
         injector: MacInputInjector::new(),
+        cursor_boost: CursorScaleController::new(),
+        mouse_monitor: None,
+        mouse_monitor_retry_at: None,
+        last_mouse_monitor_error_at: None,
         scroll_ratchet: ScrollRatchet::default(),
+        overlay: OverlayGate::new(),
+        overlay_content: Vec::new(),
+        overlay_source: Vec::new(),
         output: PadOutputState::new(),
         composer: BluetoothComposer::new(),
         mic_policy: MicPolicyEngine::new(),
@@ -953,6 +985,9 @@ fn engine_main(shared: Arc<EngineShared>, cmd_rx: Receiver<EngineCommand>) {
 
     if let Some(manager) = hid.as_ref() {
         manager.set_passthrough(st.passthrough_active);
+    }
+    if st.prefs.cursor_boost_enabled {
+        ensure_mouse_monitor(&mut st, &shared, now);
     }
 
     // CoreAudio active-client polling runs here, off the real-time loop, and stops with the engine.
@@ -1002,11 +1037,15 @@ fn engine_main(shared: Arc<EngineShared>, cmd_rx: Receiver<EngineCommand>) {
             }
         }
         sync_desktop(&mut st, &shared, now);
+        if st.prefs.cursor_boost_enabled && st.mouse_monitor.is_none() {
+            ensure_mouse_monitor(&mut st, &shared, now);
+        }
         maybe_reconnect_usb_coils(&mut st, now);
         if now >= st.next_front {
             poll_front(&mut st, &shared, hid.as_ref(), now);
             st.next_front = now + FRONT_POLL;
         }
+        tick_overlay(&mut st, &shared, now);
         if now >= st.next_mic {
             tick_mic(&mut st, &shared, hid.as_ref(), now);
             st.next_mic = now + MIC_TICK;
@@ -1079,6 +1118,9 @@ fn next_deadline(st: &EngineState, shared: &EngineShared) -> Instant {
     if bt_running {
         deadline = deadline.min(st.next_slot);
     }
+    if let Some(at) = st.overlay.deadline() {
+        deadline = deadline.min(at);
+    }
     deadline
 }
 
@@ -1110,8 +1152,13 @@ fn handle_command(
         }
         EngineCommand::PreferencesUpdated(prefs) => {
             st.prefs = prefs;
+            sync_cursor_boost_preferences(st, shared, now);
             st.next_mic = now;
             st.next_light = now;
+            false
+        }
+        EngineCommand::PhysicalMouseActivity => {
+            restore_cursor_boost(st);
             false
         }
         EngineCommand::ProfilesUpdated(profiles) => {
@@ -1204,6 +1251,7 @@ fn handle_connected(
     let events = st.mapper.release_all();
     execute_mapper_events(st, shared, events, now);
     st.injector.release_all();
+    restore_cursor_boost(st);
     st.scroll_ratchet.reset();
     st.binding_mic_hold = false;
     st.binding_mic_toggle = false;
@@ -1307,6 +1355,7 @@ fn handle_disconnected(
     let events = st.mapper.release_all();
     execute_mapper_events(st, shared, events, now);
     st.injector.release_all();
+    restore_cursor_boost(st);
     st.binding_mic_hold = false;
     st.binding_mic_toggle = false;
 
@@ -1394,6 +1443,9 @@ fn handle_input_report(
             .desktop_enabled
             .store(output.desktop_enabled, Ordering::Relaxed);
         st.last_desktop = output.desktop_enabled;
+        if !output.desktop_enabled {
+            restore_cursor_boost(st);
+        }
         st.next_light = now;
     }
     execute_mapper_events(st, shared, output.events, now);
@@ -1425,6 +1477,8 @@ fn execute_mapper_events(
             MapperEvent::MouseMove { dx, dy } => {
                 if let Err(error) = st.injector.mouse_move(f64::from(dx), f64::from(dy)) {
                     debug!(%error, "mouse_move ignored");
+                } else if dx != 0 || dy != 0 {
+                    activate_cursor_boost(st, shared, now);
                 }
             }
             MapperEvent::MouseDown { button } => {
@@ -1461,6 +1515,7 @@ fn execute_mapper_events(
                     st.binding_mic_hold = false;
                     st.binding_mic_toggle = false;
                     st.scroll_ratchet.reset();
+                    restore_cursor_boost(st);
                 }
                 st.next_mic = now;
                 st.next_light = now;
@@ -1508,9 +1563,100 @@ fn sync_desktop(st: &mut EngineState, shared: &EngineShared, now: Instant) {
     if !external {
         st.binding_mic_hold = false;
         st.binding_mic_toggle = false;
+        restore_cursor_boost(st);
     }
     st.next_mic = now;
     st.next_light = now;
+}
+
+// MARK: - Controller cursor magnification
+
+fn ensure_mouse_monitor(st: &mut EngineState, shared: &EngineShared, now: Instant) {
+    if st.mouse_monitor.is_some() || !st.prefs.cursor_boost_enabled {
+        return;
+    }
+    if st.mouse_monitor_retry_at.is_some_and(|retry| now < retry) {
+        return;
+    }
+    st.mouse_monitor_retry_at = Some(now + HID_RETRY_DELAY);
+    let tx = shared.cmd_tx.clone();
+    let callback: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
+        let _ = tx.send(EngineCommand::PhysicalMouseActivity);
+    });
+    match PhysicalMouseMonitor::start(callback) {
+        Ok(monitor) => {
+            if st.cursor_boost.is_boosted() {
+                monitor.arm();
+            }
+            st.mouse_monitor = Some(monitor);
+            st.mouse_monitor_retry_at = None;
+            st.last_mouse_monitor_error_at = None;
+            info!("physical mouse activity monitor started");
+        }
+        Err(error) => {
+            if st.last_mouse_monitor_error_at.map_or(true, |last| {
+                now.duration_since(last) >= USB_COILS_ERROR_LOG_INTERVAL
+            }) {
+                debug!(%error, "physical mouse monitor unavailable; will retry");
+                st.last_mouse_monitor_error_at = Some(now);
+            }
+        }
+    }
+}
+
+fn activate_cursor_boost(st: &mut EngineState, shared: &EngineShared, now: Instant) {
+    if !st.prefs.cursor_boost_enabled || st.passthrough_active || !st.last_desktop {
+        return;
+    }
+    if st.cursor_boost.is_boosted() {
+        return;
+    }
+    // Never enlarge the cursor unless the physical-mouse monitor is ready to
+    // detect when the user returns to a real mouse or trackpad.
+    if st.mouse_monitor.is_none() {
+        ensure_mouse_monitor(st, shared, now);
+    }
+    let Some(monitor) = st.mouse_monitor.as_ref() else {
+        return;
+    };
+    match st.cursor_boost.activate(st.prefs.cursor_boost_scale) {
+        Ok(true) => monitor.arm(),
+        Ok(false) => {}
+        Err(error) => warn!(%error, "could not enlarge cursor"),
+    }
+}
+
+fn restore_cursor_boost(st: &mut EngineState) {
+    if let Some(monitor) = st.mouse_monitor.as_ref() {
+        monitor.disarm();
+    }
+    if let Err(error) = st.cursor_boost.restore() {
+        warn!(%error, "could not restore cursor scale");
+    }
+}
+
+fn sync_cursor_boost_preferences(st: &mut EngineState, shared: &EngineShared, now: Instant) {
+    if !st.prefs.cursor_boost_enabled {
+        restore_cursor_boost(st);
+        if let Some(mut monitor) = st.mouse_monitor.take() {
+            monitor.stop();
+        }
+        st.mouse_monitor_retry_at = None;
+        st.last_mouse_monitor_error_at = None;
+        return;
+    }
+    ensure_mouse_monitor(st, shared, now);
+    if let Err(error) = st
+        .cursor_boost
+        .update_preferences(true, st.prefs.cursor_boost_scale)
+    {
+        warn!(%error, "could not update cursor boost scale");
+    }
+    if !st.cursor_boost.is_boosted() {
+        if let Some(monitor) = st.mouse_monitor.as_ref() {
+            monitor.disarm();
+        }
+    }
 }
 
 // MARK: - Front application & profile switching
@@ -1604,6 +1750,7 @@ fn enter_passthrough(
     let events = st.mapper.release_all();
     execute_mapper_events(st, shared, events, now);
     st.injector.release_all();
+    restore_cursor_boost(st);
     st.binding_mic_hold = false;
     st.binding_mic_toggle = false;
     st.previews = [None, None];
@@ -2171,6 +2318,66 @@ fn build_live_status(st: &EngineState, shared: &EngineShared) -> LiveStatus {
     }
 }
 
+/// Advance the L1 HUD. Runs once per loop turn, and every HID report is one turn, so pausing,
+/// passthrough, disconnects and profile switches are all noticed here without extra hooks.
+fn tick_overlay(st: &mut EngineState, shared: &EngineShared, now: Instant) {
+    let l1_down = st
+        .last_input
+        .as_ref()
+        .is_some_and(|input| input.buttons.contains(Buttons::L1));
+    let bindings = &st.active_profile.bindings;
+    let content_ok = if st.overlay.is_engaged() {
+        *bindings == st.overlay_source
+    } else {
+        bindings.iter().any(is_overlay_shortcut)
+    };
+    let allowed = st.connected && st.last_desktop && !st.passthrough_active && content_ok;
+    let active = if l1_down {
+        st.mapper.active_chord_partners(InputId::L1)
+    } else {
+        Vec::new()
+    };
+    let Some(command) = st.overlay.tick(
+        now,
+        OverlayInput {
+            l1_down,
+            allowed,
+            switching: st.mapper.is_app_switching(),
+            active: &active,
+        },
+    ) else {
+        return;
+    };
+    if command == OverlayCommand::Arm {
+        st.overlay_source = st.active_profile.bindings.clone();
+        st.overlay_content = overlay_bindings(&st.overlay_source);
+    }
+    let rows = extra_rows(&st.overlay_content);
+    if command != OverlayCommand::OrderOut {
+        let snapshot = OverlaySnapshot {
+            visible: st.overlay.is_visible(),
+            language: st.prefs.language,
+            active_partners: st.overlay.active().to_vec(),
+            extra_rows: rows,
+            bindings: st.overlay_content.clone(),
+        };
+        *shared.latest_overlay.write() = Some(snapshot.clone());
+        if let Err(error) = shared.app.emit_to(overlay::OVERLAY_LABEL, L1_OVERLAY_EVENT, &snapshot) {
+            debug!(%error, "could not emit the L1 HUD snapshot");
+        }
+    }
+    match command {
+        OverlayCommand::Arm => overlay::arm(&shared.app, rows),
+        OverlayCommand::Reveal => overlay::reveal(&shared.app),
+        OverlayCommand::Conceal => overlay::conceal(&shared.app),
+        OverlayCommand::OrderOut => {
+            *shared.latest_overlay.write() = None;
+            overlay::order_out(&shared.app);
+        }
+        OverlayCommand::Update => {}
+    }
+}
+
 fn emit_status(st: &mut EngineState, shared: &EngineShared) {
     let status = build_live_status(st, shared);
     *shared.live.write() = status.clone();
@@ -2191,6 +2398,14 @@ fn cleanup(st: &mut EngineState, shared: &EngineShared, hid: Option<&HidManager>
     let events = st.mapper.release_all();
     execute_mapper_events(st, shared, events, now);
     st.injector.release_all();
+    restore_cursor_boost(st);
+    if st.overlay.is_engaged() || st.overlay.deadline().is_some() {
+        *shared.latest_overlay.write() = None;
+        overlay::order_out(&shared.app);
+    }
+    if let Some(mut monitor) = st.mouse_monitor.take() {
+        monitor.stop();
+    }
     st.usb_monitor.stop();
     let _ = st.pin.restore();
     shared.xpc_audio.capture("idle");

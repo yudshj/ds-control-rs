@@ -21,6 +21,23 @@
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "backgroundColor": "#0c0d10"
+      },
+      {
+        "label": "overlay",
+        "title": "DS Control RS HUD",
+        "url": "overlay.html",
+        "width": 700,
+        "height": 268,
+        "visible": false,
+        "focus": false,
+        "focusable": false,
+        "transparent": true,
+        "decorations": false,
+        "shadow": false,
+        "resizable": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "backgroundThrottling": "disabled"
       }
     ],
     "security": {

@@ -12,6 +12,12 @@
 //! release), because macOS dictation / Doubao only notice a held Fn key through
 //! `flagsChanged`, never through an ordinary `keyDown`.
 
+/// Magic `kCGEventSourceUserData` tag written to every mouse/scroll CGEvent
+/// injected by [`MacInputInjector`]. The listen-only physical mouse monitor
+/// ignores events carrying this tag so controller movement never trips the
+/// "user switched back to a real mouse" detector.
+pub const INJECTED_EVENT_TAG: i64 = 0x4453_4354_524C_0001;
+
 /// `kCGEventFlagMaskShift`.
 const FLAG_SHIFT: u64 = 0x0002_0000;
 /// `kCGEventFlagMaskControl`.
@@ -268,7 +274,7 @@ fn media_key_code(name: &str) -> Option<i64> {
 /// Holder for the current state of the injector (only on macOS).
 #[cfg(target_os = "macos")]
 mod macos {
-    use super::{modifier_flags, Modifier, MouseButton};
+    use super::{modifier_flags, Modifier, MouseButton, INJECTED_EVENT_TAG};
     use core_graphics::display::CGDisplay;
     use core_graphics::event::{CGEvent, CGEventFlags, CGEventType, CGMouseButton, EventField};
     use core_graphics::event_source::{CGEventSource, CGEventSourceStateID};
@@ -283,6 +289,8 @@ mod macos {
     const HID_EVENT_TAP: u32 = 0;
     /// `kCGEventSourceStateHIDSystemState`.
     const HID_SYSTEM_STATE: u32 = 1;
+    /// `kCGEventSourceUserData`.
+    const EVENT_FIELD_SOURCE_USER_DATA: u32 = 42;
     /// A press shorter than this after the previous press counts as a double click.
     const DOUBLE_CLICK_INTERVAL: Duration = Duration::from_millis(500);
 
@@ -300,6 +308,8 @@ mod macos {
         ) -> *const c_void;
         fn CGEventPost(tap: u32, event: *const c_void);
         fn CGEventSourceCreate(state_id: u32) -> *mut c_void;
+        fn CGEventSourceSetUserData(source: *mut c_void, user_data: i64);
+        fn CGEventSetIntegerValueField(event: *const c_void, field: u32, value: i64);
         fn CFRelease(cf: *const c_void);
     }
 
@@ -406,6 +416,9 @@ mod macos {
                 .or_else(|_| CGEventSource::new(CGEventSourceStateID::CombinedSessionState))
                 .ok();
             let scroll_source = unsafe { CGEventSourceCreate(HID_SYSTEM_STATE) };
+            if !scroll_source.is_null() {
+                unsafe { CGEventSourceSetUserData(scroll_source, INJECTED_EVENT_TAG) };
+            }
             Self {
                 source,
                 scroll_source,
@@ -524,6 +537,7 @@ mod macos {
                 .clone();
             let event = CGEvent::new_mouse_event(source, event_type, target, cg_button)
                 .map_err(|_| "无法创建鼠标移动 CGEvent".to_string())?;
+            event.set_integer_value_field(EventField::EVENT_SOURCE_USER_DATA, INJECTED_EVENT_TAG);
             if let Some(button_number) = other_button_number {
                 event.set_integer_value_field(EventField::MOUSE_EVENT_BUTTON_NUMBER, button_number);
             }
@@ -567,6 +581,7 @@ mod macos {
                 .clone();
             let event = CGEvent::new_mouse_event(source, event_type, at, cg_button)
                 .map_err(|_| "无法创建鼠标按键 CGEvent".to_string())?;
+            event.set_integer_value_field(EventField::EVENT_SOURCE_USER_DATA, INJECTED_EVENT_TAG);
             if button.button_number() >= 2 {
                 event.set_integer_value_field(
                     EventField::MOUSE_EVENT_BUTTON_NUMBER,
@@ -628,6 +643,7 @@ mod macos {
                 return Err("无法创建滚轮 CGEvent".to_string());
             }
             unsafe {
+                CGEventSetIntegerValueField(event, EVENT_FIELD_SOURCE_USER_DATA, INJECTED_EVENT_TAG);
                 CGEventPost(HID_EVENT_TAP, event);
                 CFRelease(event);
             }

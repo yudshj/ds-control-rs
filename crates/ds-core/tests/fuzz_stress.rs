@@ -4473,6 +4473,8 @@ fn safe_preferences(rng: &mut Rng) -> Preferences {
         haptic_enabled: rng.bool(),
         haptic_gain: [0.0f32, 0.25, 1.0, 2.0, 100.0, f32::MAX, f32::MIN, f32::MIN_POSITIVE]
             [rng.usize(8)],
+        cursor_boost_enabled: rng.bool(),
+        cursor_boost_scale: [0.0f32, 1.0, 1.5, 2.0, 3.0, 4.0, 10.0, f32::MAX][rng.usize(8)],
         bt_speaker_enabled: rng.bool(),
         light: LightConfig {
             enabled: rng.bool(),

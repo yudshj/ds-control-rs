@@ -14,6 +14,7 @@ pub mod loudness;
 pub mod mapper;
 pub mod mic_policy;
 pub mod output;
+pub mod overlay;
 pub mod protocol;
 pub mod triggers;
 
@@ -24,5 +25,6 @@ pub use loudness::*;
 pub use mapper::*;
 pub use mic_policy::*;
 pub use output::*;
+pub use overlay::*;
 pub use protocol::*;
 pub use triggers::*;

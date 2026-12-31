@@ -36,6 +36,8 @@ export interface Preferences {
   mic_policy: MicPolicyConfig
   haptic_enabled: boolean
   haptic_gain: number // 0..1
+  cursor_boost_enabled: boolean
+  cursor_boost_scale: number // 1.2..4
   bt_speaker_enabled: boolean
   light: LightConfig
 }

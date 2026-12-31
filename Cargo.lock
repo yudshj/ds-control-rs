@@ -662,6 +662,7 @@ dependencies = [
 name = "ds-control-app"
 version = "1.0.0"
 dependencies = [
+ "block2 0.5.1",
  "cc",
  "core-foundation",
  "core-graphics",
@@ -671,6 +672,7 @@ dependencies = [
  "objc2 0.5.3",
  "objc2-app-kit 0.2.2",
  "objc2-foundation 0.2.2",
+ "objc2-quartz-core 0.2.2",
  "parking_lot",
  "serde",
  "serde_json",

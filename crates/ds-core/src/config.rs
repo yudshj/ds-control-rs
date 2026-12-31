@@ -784,6 +784,11 @@ pub struct Preferences {
     pub mic_policy: MicPolicyConfig,
     pub haptic_enabled: bool,
     pub haptic_gain: f32,
+    /// Automatically enlarge the macOS mouse cursor while the controller moves the pointer,
+    /// then restore the original size once physical mouse/trackpad control is detected.
+    pub cursor_boost_enabled: bool,
+    /// Linear cursor scale multiplier applied while controller-boosted (e.g. `2.0` = 2× width & height).
+    pub cursor_boost_scale: f32,
     pub bt_speaker_enabled: bool,
     pub light: LightConfig,
 }
@@ -803,6 +808,8 @@ pub fn default_preferences() -> Preferences {
         mic_policy: MicPolicyConfig::default(),
         haptic_enabled: true,
         haptic_gain: 1.0,
+        cursor_boost_enabled: true,
+        cursor_boost_scale: 2.0,
         bt_speaker_enabled: false,
         light: LightConfig::default(),
     }
@@ -1085,6 +1092,8 @@ mod tests {
         assert_eq!(prefs.mic_policy, MicPolicyConfig::default());
         assert!(prefs.haptic_enabled);
         assert_eq!(prefs.haptic_gain, 1.0);
+        assert!(prefs.cursor_boost_enabled);
+        assert_eq!(prefs.cursor_boost_scale, 2.0);
         assert!(!prefs.bt_speaker_enabled);
         assert_eq!(prefs.light, LightConfig::default());
         assert_eq!(prefs.language.as_str(), "system");
@@ -1638,6 +1647,8 @@ mod tests {
             },
             haptic_enabled: false,
             haptic_gain: 0.65,
+            cursor_boost_enabled: false,
+            cursor_boost_scale: 2.5,
             bt_speaker_enabled: true,
             light: LightConfig {
                 enabled: false,
@@ -1662,6 +1673,8 @@ mod tests {
         assert_eq!(en.mic_policy, MicPolicyConfig::default());
         assert_eq!(en.light, LightConfig::default());
         assert_eq!(en.haptic_gain, 1.0);
+        assert!(en.cursor_boost_enabled);
+        assert_eq!(en.cursor_boost_scale, 2.0);
         let zh: Preferences = serde_json::from_str(r#"{"language":"zh-Hans"}"#).unwrap();
         assert_eq!(zh.language, Language::ZhHans);
         assert_eq!(serde_json::to_string(&zh.language).unwrap(), "\"zh-Hans\"");

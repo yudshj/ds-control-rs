@@ -318,6 +318,31 @@ impl InputMapper {
         self.app_switcher.is_some()
     }
 
+    /// Partners of every chord on `primary` that is firing right now, in binding order.
+    pub fn active_chord_partners(&self, primary: InputId) -> Vec<InputId> {
+        let Some(bindings) = self.last_bindings.as_deref() else {
+            return Vec::new();
+        };
+        let mut partners = Vec::new();
+        for (index, binding) in bindings.iter().enumerate() {
+            if binding.gesture != GestureKind::Chord || matches!(binding.action, Action::None) {
+                continue;
+            }
+            let Some(partner) = binding.chord_with.filter(|_| binding.input == primary) else {
+                continue;
+            };
+            if partner == primary {
+                continue;
+            }
+            if self.chords.get(&index).is_some_and(|chord| chord.active)
+                && !partners.contains(&partner)
+            {
+                partners.push(partner);
+            }
+        }
+        partners
+    }
+
     /// Enable or disable desktop control. Disabling releases every held key, mouse button
     /// and microphone hold/toggle, returning the release events. Enabling returns no events.
     pub fn set_desktop_enabled(&mut self, enabled: bool) -> Vec<MapperEvent> {

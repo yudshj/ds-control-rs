@@ -131,6 +131,11 @@ pub fn run() {
 
     let builder = tauri::Builder::default()
         .setup(|app| {
+            // Before the engine: its first `arm` needs the panel.
+            #[cfg(target_os = "macos")]
+            if let Err(error) = mac::overlay::install(app.handle()) {
+                warn!(%error, "could not prepare the L1 HUD");
+            }
             let engine = ControllerEngine::new(app.handle().clone());
             app.manage(Arc::clone(&engine));
             if let Err(error) = setup_tray(app) {
@@ -152,6 +157,12 @@ pub fn run() {
                 if minimize_to_tray {
                     api.prevent_close();
                     let _ = window.hide();
+                } else {
+                    // The hidden overlay window would otherwise keep the app running.
+                    if let Some(engine) = window.app_handle().try_state::<Arc<ControllerEngine>>() {
+                        engine.shutdown();
+                    }
+                    window.app_handle().exit(0);
                 }
             }
         })
@@ -173,6 +184,7 @@ pub fn run() {
             commands::reset_defaults,
             commands::export_config_json,
             commands::import_config_json,
+            commands::get_l1_overlay_snapshot,
         ]);
 
     let app = match builder.build(tauri::generate_context!()) {

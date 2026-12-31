@@ -30,6 +30,7 @@ export function FeelPage() {
         <h2 className="shrink-0 text-xs font-medium tracking-[0.02em] text-ink-3">{t('以下设置对所有配置生效', 'These apply to every profile')}</h2>
         <span className="h-px flex-1 bg-white/[0.06]" aria-hidden />
       </div>
+      <CursorBoostCard />
       <HapticsCard />
       <LightCard />
     </Page>
@@ -129,6 +130,33 @@ function TouchpadCard() {
         <Row dim={off} label={t('左右分区点击', 'Split click')} hint={t('按下左半边和右半边是两个独立的输入', 'The left and right halves press as separate inputs')}>
           <Switch label={t('左右分区点击', 'Split click')} disabled={off} checked={cfg.split_click} onChange={(split_click) => set({ split_click })} />
         </Row>
+      </div>
+    </Card>
+  )
+}
+
+function CursorBoostCard() {
+  const t = useT()
+  const on = app.use((s) => s.prefs.cursor_boost_enabled)
+  const scale = app.use((s) => s.prefs.cursor_boost_scale)
+  return (
+    <Card
+      title={t('指针放大', 'Pointer magnification')}
+      hint={t('手柄移动光标时自动放大，切回实体鼠标或触控板后恢复原大小。', 'Enlarges the cursor while the controller moves it, and restores the original size when you use a mouse or trackpad.')}
+      trailing={<Switch label={t('指针放大', 'Pointer magnification')} checked={on} onChange={(cursor_boost_enabled) => updatePrefs({ cursor_boost_enabled })} />}
+    >
+      <div className="border-t border-white/[0.055] py-1">
+        <SliderRow
+          disabled={!on}
+          label={t('放大倍率', 'Scale multiplier')}
+          hint={t('按当前系统指针的宽和高乘以该倍率', 'Multiplies your current pointer width and height')}
+          display={`${scale.toFixed(1)}×`}
+          value={scale}
+          min={1.2}
+          max={4}
+          step={0.1}
+          onChange={(cursor_boost_scale) => updatePrefs({ cursor_boost_scale })}
+        />
       </div>
     </Card>
   )

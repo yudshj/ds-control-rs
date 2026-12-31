@@ -27,6 +27,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   },
   haptic_enabled: true,
   haptic_gain: 1,
+  cursor_boost_enabled: true,
+  cursor_boost_scale: 2,
   bt_speaker_enabled: false,
   light: LIGHT_DEFAULTS,
 }

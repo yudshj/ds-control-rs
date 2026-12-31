@@ -35,6 +35,13 @@ tauri = { version = "2", features = ["tray-icon", "image-png"] }
 [target.'cfg(target_os = "macos")'.dependencies]
 core-foundation = "0.10"
 core-graphics = "0.24"
-objc2 = "0.5"
-objc2-foundation = { version = "0.2", features = ["NSString", "NSURL", "NSDictionary", "NSNotification"] }
-objc2-app-kit = { version = "0.2", features = ["NSWorkspace", "NSRunningApplication"] }
+objc2 = { version = "0.5", features = ["relax-sign-encoding"] }
+objc2-foundation = { version = "0.2", features = ["NSString", "NSURL", "NSDictionary", "NSNotification", "NSArray", "NSEnumerator", "NSGeometry", "NSThread"] }
+objc2-app-kit = { version = "0.2", features = [
+    "NSWorkspace", "NSRunningApplication",
+    "NSAnimation", "NSAnimationContext", "NSAppearance", "NSBezierPath", "NSColor", "NSEvent",
+    "NSGraphics", "NSImage", "NSPanel", "NSResponder", "NSScreen", "NSView",
+    "NSVisualEffectView", "NSWindow", "block2",
+] }
+objc2-quartz-core = { version = "0.2", features = ["CAMediaTimingFunction"] }
+block2 = "0.5"

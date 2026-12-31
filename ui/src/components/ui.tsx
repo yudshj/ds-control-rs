@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef } from 'react'
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from 'react'
 import { ChevronsUpDown, LoaderCircle, X } from 'lucide-react'
+import { cx } from '../lib/cx'
 import { useT } from '../lib/i18n'
 
-export const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ')
+export { cx }
 
 /* ---------------------------- layout ---------------------------- */
 

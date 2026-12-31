@@ -173,3 +173,11 @@ pub async fn import_config_json(
 ) -> Result<ConfigBundle, String> {
     state.import_config_json(&json)
 }
+
+/// Return the latest L1 overlay snapshot if armed/shown, preventing a blank frame on cold start.
+#[tauri::command]
+pub async fn get_l1_overlay_snapshot(
+    state: State<'_, Arc<ControllerEngine>>,
+) -> Result<Option<ds_core::overlay::OverlaySnapshot>, String> {
+    Ok(state.latest_overlay_snapshot())
+}
