@@ -437,20 +437,20 @@
       ${lg('ts-s', [[0, '#62b8ff', 0], [0.16, '#8fd0ff'], [0.6, '#62b8ff'], [1, '#62b8ff', 0.1]], '126 0 352 0', 1)}
       ${lg('ts-t', [[0, '#5fe0ff', 0], [0.25, '#5fe0ff', 0.6], [0.75, '#5b8cff', 0.5], [1, '#5b8cff', 0]], '126 0 352 0', 1)}
       ${lg('ts-o', [[0, '#62b8ff', 0], [0.2, '#62b8ff', 0.7], [0.7, '#62b8ff', 0.35], [1, '#62b8ff', 0]], '590 0 900 0', 1)}
-      ${lg('ts-w', [[0, '#8fcdff'], [0.35, '#f3f8ff'], [1, '#dcebff']], '630 0 850 0', 1)}
+      ${lg('ts-w', [[0, '#8fcdff'], [0.35, '#f3f8ff'], [1, '#dcebff']], '0 0 1 0')}
       ${lg('ts-vg', [[0, '#000'], [0.17, '#fff'], [0.83, '#fff'], [1, '#000']], '598 0 894 0', 1)}
       <radialGradient id="ts-led"><stop stop-color="#62b8ff" stop-opacity=".75"/><stop offset="1" stop-color="#62b8ff" stop-opacity="0"/></radialGradient>
       <filter id="ts-b" filterUnits="userSpaceOnUse" x="60" y="-40" width="900" height="290"><feGaussianBlur stdDeviation="7"/></filter>
       <mask id="ts-pm" maskUnits="userSpaceOnUse" x="-20" y="-20" width="680" height="520"><rect x="-20" y="-20" width="680" height="520" fill="#fff" stroke="none"/><path d="${BODY}" fill="#000" stroke="none"/></mask>
       <mask id="ts-pt" maskUnits="userSpaceOnUse" x="-20" y="-20" width="680" height="520"><rect x="-20" y="-20" width="680" height="520" fill="#fff" stroke="none"/><g fill="#000" stroke="none"><path d="${BODY}"/><path d="${L1}"/><path d="${L1}" ${FLIP}/></g></mask>
-      <mask id="ts-vm" maskUnits="userSpaceOnUse" x="598" y="16" width="296" height="168"><rect x="598" y="16" width="296" height="168" fill="url(#ts-vg)" stroke="none"/></mask>
+      <mask id="ts-vm" maskUnits="userSpaceOnUse" x="598" y="0" width="296" height="200"><rect x="598" y="0" width="296" height="200" fill="url(#ts-vg)" stroke="none"/></mask>
       <clipPath id="ts-pc"><path d="${BODY}"/></clipPath></defs>
       <g class="p"><path class="bust k1" d="M156 190C144 172 114 169 103 155C97 146 96 135 98 123C113 112 121 92 119 67C117 39 101 21 80 21C57 21 42 41 44 67C45 87 53 98 54 114C55 132 50 145 36 155C22 165 6 170 -4 190"/>
         <path class="k2" d="M98 123C86 125 74 119 66 107"/><path class="k3" d="M84 28C100 37 107 54 104 76C102 88 99 98 94 106"/></g>
       <g id="t-silks"><path class="silk1 bloom" data-silk="0"/><path class="silk2" data-silk="1"/><path class="silk2" data-silk="2"/><path class="silk1" data-silk="0"/></g>
       <g class="p">${drawPad(352.2, 13.5, 0.384)}</g>
       <g id="t-outs"><path class="out bloom" data-out="1"/><path class="out" data-out="1"/><path class="out o2" data-out="2"/></g>
-      <g mask="url(#ts-vm)"><g id="t-poems"><text class="poem halo" x="746" y="96"></text><text class="poem" x="746" y="96"></text></g></g>
+      <g mask="url(#ts-vm)"><g id="t-poems"><text class="poem halo" x="0" y="0"></text><text class="poem" x="0" y="0"></text></g></g>
       <g class="p"><g id="t-mac">${drawMac(985, 101, 142, -27, 24)}</g></g></svg>`
 
     const svg = $('#t-svg')
@@ -458,40 +458,75 @@
     const silks = $$('[data-silk]', svg)
     const outs = $$('[data-out]', svg)
     const poems = $$('.poem', svg)
-    const [l2, lamps, led, ledg, silkWrap, outWrap, poemWrap, macBody] = ['l2', 'lamps', 'led', 'ledg', 'silks', 'outs', 'poems', 'mac'].map((id) => $(`#t-${id}`))
-    const VERSES = [
-      ['明月几时有', 'Sing, O Muse'],
-      ['明月松间照', 'Tell me, Muse'],
-      ['行到水穷处', 'Wine-dark sea'],
-      ['海上生明月', 'Arms and the man'],
-    ]
+    const [l2, lamps, led, ledg, silkWrap, outWrap, poemWrap] = ['l2', 'lamps', 'led', 'ledg', 'silks', 'outs', 'poems'].map((id) => $(`#t-${id}`))
+    const shuffle = (arr) => {
+      const a = arr.slice()
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[a[i], a[j]] = [a[j], a[i]]
+      }
+      return a
+    }
+    /* Build randomized queues: fixed opener 明月几时有, then alternating 7-char/Ci and 5-char lines (512 total). */
+    const bank = window.DS_VERSES || { zhFirst: '明月几时有', zh5: ['明月松间照', '行到水穷处'], zh7: ['春风又绿江南岸', '飞流直下三千尺'], enFirst: 'Sing, O Muse', en: ['Tell me, Muse', 'Wine-dark sea'] }
+    const buildZhDeck = (withFirst) => {
+      const f5 = shuffle(bank.zh5)
+      const f7 = shuffle(bank.zh7)
+      const out = withFirst ? [bank.zhFirst] : [f5.pop()]
+      for (let i = 0; i < Math.max(f5.length, f7.length); i++) {
+        if (i < f7.length) out.push(f7[i])
+        if (i < f5.length) out.push(f5[i])
+      }
+      return out
+    }
+    const buildEnDeck = (withFirst) => (withFirst ? [bank.enFirst, ...shuffle(bank.en)] : shuffle([bank.enFirst, ...bank.en]))
+    let zhDeck = buildZhDeck(true)
+    let enDeck = buildEnDeck(true)
+    const pickVerse = (step) => {
+      if (zh) {
+        if (step >= zhDeck.length) zhDeck = zhDeck.concat(buildZhDeck(false))
+        return zhDeck[step]
+      }
+      if (step >= enDeck.length) enDeck = enDeck.concat(buildEnDeck(false))
+      return enDeck[step]
+    }
+    /* Each verse gets its own random cubic Bezier trajectory from controller into Mac mini's vortex. */
+    const rand = (a, b) => a + Math.random() * (b - a)
+    const curves = new Map()
+    const getCurve = (step) => {
+      let c = curves.get(step)
+      if (!c) {
+        const kind = Math.floor(Math.random() * 3) // 0: high arc, 1: low dip, 2: S-wave
+        const sign = Math.random() < 0.5 ? 1 : -1
+        const y1 = kind === 0 ? rand(-62, -32) : kind === 1 ? rand(20, 42) : sign * rand(30, 52)
+        const y2 = kind === 0 ? rand(-50, -20) : kind === 1 ? rand(14, 34) : -sign * rand(24, 44)
+        c = {
+          y0: 90 + rand(-12, 10),
+          y1: 90 + y1,
+          y2: 90 + y2,
+          y3: 98, // vortex center on Mac mini front edge
+          x1: rand(650, 720),
+          x2: rand(790, 865),
+        }
+        curves.set(step, c)
+        if (curves.size > 16) curves.delete(step - 16)
+      }
+      return c
+    }
     const SILK = [[30, 15.5, 0], [23, 13.5, 1.25], [17, 17, 2.5]]
     const soft = (s, a, b) => { const k = clamp((s - a) / (b - a)); return k * k * (3 - 2 * k) }
-    /* Analytical underdamped spring: 0 -> 1 with physical overshoot and natural settling. */
-    const spring = (t, w = 6.2, z = 0.64) => {
-      if (t <= 0) return 0
-      const k = Math.sqrt(1 - z * z)
-      const wd = w * k
-      return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z / k) * Math.sin(wd * t))
-    }
-    /* Damped spring impulse (0 -> peak -> settle back to 0) for tactile hardware recoil. */
-    const bump = (t, w = 14, z = 0.48) => {
-      if (t <= 0) return 0
-      const wd = w * Math.sqrt(1 - z * z)
-      return Math.exp(-z * w * t) * Math.sin(wd * t)
-    }
     const pathOf = (x0, x1, fn, N = 96) => {
       let d = ''
       for (let i = 0; i <= N; i++) { const k = i / N; d += `${i ? 'L' : 'M'}${fx(x0 + k * (x1 - x0))} ${fx(fn(k))}` }
       return d
     }
     const OPEN = 3.0 // seconds of the opening
-    const EVERY = 3.6 // one continuous spring cadence from the first frame onward
+    const EVERY = 4.0 // one continuous accelerating stream from the first frame onward
     let opening = root.classList.contains('intro')
     let grow = 1
     let shown = ''
     let poemLen = 220
-    let lastS = 1.6
+    let lastS = 2.0
     let start = 0
     let raf = 0
     const syncScale = () => {
@@ -503,67 +538,83 @@
       svg.classList.toggle('LG', visW > 640)
       svg.classList.toggle('SM', visW <= 640)
     }
-    const setPoem = (text, progress) => {
+    const setPoem = (text, step, progress) => {
       if (text !== shown) {
         shown = text
-        poems.forEach((p) => { p.textContent = text; p.removeAttribute('font-size') })
-        const ls = parseFloat(getComputedStyle(poems[1]).letterSpacing) || 0
-        poems.forEach((p) => p.setAttribute('dx', fx(ls / 2)))
+        const chars = [...text].length
+        const ls = zh ? (chars > 5 ? 2.5 : 5) : 0
+        poems.forEach((p) => {
+          p.textContent = text
+          p.removeAttribute('font-size')
+          p.style.letterSpacing = zh ? `${ls}px` : ''
+          p.setAttribute('dx', fx(ls / 2))
+        })
         const len = text ? poems[1].getComputedTextLength() : 0
-        if (len > 284) {
-          const sz = fx((zh ? 44 : 42) * (284 / len))
+        if (len > 276) {
+          const sz = fx((zh ? 44 : 42) * (276 / len))
           poems.forEach((p) => p.setAttribute('font-size', sz))
-          poemLen = 284
+          poemLen = 276
         } else {
           poemLen = len || 200
         }
       }
-      /* Span from fully hidden left of x=598 to fully absorbed right of x=894. */
-      const span = 148 + poemLen / 2 + 16
-      /* Allow spring overshoot past 0/1 to express genuine physical inertia through the feathered mask. */
-      const dx = (progress - 0.5) * 2 * span
-      poemWrap.setAttribute('transform', `translate(${fx(dx)} 0)`)
+      if (calm) {
+        poemWrap.setAttribute('transform', 'translate(746 96)')
+        return
+      }
+      /* Vortex gravity curve: gentle float out of controller, then accelerating suction into Mac mini. */
+      const k = clamp(progress)
+      const q = 0.42 * k + 0.58 * Math.pow(k, 3.0)
+      const c = getCurve(step)
+      const x0 = 598 - poemLen / 2 - 14
+      const x3 = 894 + poemLen / 2 + 14
+      const m = 1 - q
+      const x = m * m * m * x0 + 3 * m * m * q * c.x1 + 3 * m * q * q * c.x2 + q * q * q * x3
+      const y = m * m * m * c.y0 + 3 * m * m * q * c.y1 + 3 * m * q * q * c.y2 + q * q * q * c.y3
+      const dx = 3 * m * m * (c.x1 - x0) + 6 * m * q * (c.x2 - c.x1) + 3 * q * q * (x3 - c.x2)
+      const dy = 3 * m * m * (c.y1 - c.y0) + 6 * m * q * (c.y2 - c.y1) + 3 * q * q * (c.y3 - c.y2)
+      /* Subtle tidal stretch + vertical pinch as the verse accelerates into the Mac mini vortex. */
+      const pull = Math.pow(clamp((q - 0.42) / 0.58), 1.7)
+      const sx = 1 + 0.18 * pull
+      const sy = 1 - 0.44 * pull
+      const deg = Math.atan2(dy, dx) * (180 / Math.PI) * (0.28 + 0.34 * pull)
+      poemWrap.setAttribute('transform', `translate(${fx(x)} ${fx(y)}) rotate(${fx(deg)}) scale(${fx(sx)} ${fx(sy)})`)
     }
     /** Draw second `s`; `built` skips the intro build-up. */
     function draw(s, built) {
       lastS = s
-      const t0 = Math.max(0, s - 0.35)
-      const idx = calm ? 0 : Math.floor(t0 / EVERY) % VERSES.length
+      const t0 = Math.max(0, s - 0.12)
+      const step = calm ? 0 : Math.floor(t0 / EVERY)
       const u = t0 % EVERY
       const ph = calm ? 1.15 : s * 5
       const loud = calm
         ? 1
-        : soft(u, 0.0, 0.35) * (1 - soft(u, 1.9, 2.6)) * (0.55 + 0.45 * Math.abs(Math.sin(s * 5.2) * Math.cos(s * 2.1)))
+        : soft(u, 0.0, 0.4) * (1 - soft(u, 2.2, 2.9)) * (0.55 + 0.45 * Math.abs(Math.sin(s * 5.2) * Math.cos(s * 2.1)))
       const held = calm ? 1 : clamp(loud * 2.2)
-      const sFront = built ? 1 : clamp(spring(s - 0.15, 7.5, 0.82))
-      const oFront = built ? 1 : clamp(spring(s - 0.7, 7.0, 0.82))
+      const sFront = built ? 1 : clamp((s - 0.2) / 0.5)
+      const oFront = built ? 1 : clamp((s - 0.75) / 0.55)
       silks.forEach((p) => {
         const [a, fr, o] = SILK[p.dataset.silk]
         p.setAttribute('d', pathOf(126, 126 + 226 * sFront, (k) => 96 + 4 * k + a * (0.06 + 0.94 * loud) * Math.sin(k * Math.PI) ** 1.6 * Math.sin(k * fr - ph + o)))
       })
       outs.forEach((p) => {
         const o = +p.dataset.out
-        p.setAttribute('d', pathOf(590, 590 + 310 * oFront, (k) => 136 + (o === 1 ? 3.5 : -5) * (1 - k) ** 1.5 * Math.sin(k * 15 - ph + o)))
+        p.setAttribute('d', pathOf(590, 590 + 310 * oFront, (k) => 154 + (o === 1 ? 3.5 : -5) * (1 - k) ** 1.5 * Math.sin(k * 15 - ph + o)))
       })
       silkWrap.style.opacity = built ? 1 : soft(s, 0.15, 0.35)
       outWrap.style.opacity = built ? 1 : soft(s, 0.7, 0.95)
-      /* Two-stage physical spring relay: launches cleanly out of the controller with subtle overshoot,
-       * then springs straight into Mac mini without a dead linear crawl. */
-      const progress = calm ? 0.5 : (0.5 * spring(u - 0.08, 6.2, 0.64) + 0.5 * spring(u - 1.48, 5.8, 0.70))
-      setPoem(t(VERSES[idx]), progress)
-      const l2Spring = calm ? 1 : clamp(spring(u, 11, 0.62) * (1 - spring(u - 1.8, 9, 0.72)), 0, 1.15)
-      l2.style.transform = `translateY(${(6 * l2Spring).toFixed(2)}px)`
+      const progress = calm ? 0.5 : clamp((u - 0.08) / (EVERY - 0.38))
+      setPoem(pickVerse(step), step, progress)
+      l2.style.transform = `translateY(${(6 * held).toFixed(2)}px)`
       lamps.style.opacity = (0.45 + 0.55 * held).toFixed(3)
-      const macRecoil = calm ? 0 : bump(u - 1.92, 13, 0.48)
-      macBody.setAttribute('transform', macRecoil ? `translate(${fx(4.2 * macRecoil)} 0)` : '')
-      const arriving = clamp(soft(progress, 0.62, 0.88) * (1 - soft(u, 2.75, 3.25)) + Math.max(0, macRecoil))
+      const arriving = soft(progress, 0.66, 0.88) * (1 - soft(progress, 0.94, 1.0))
       const macPulse = calm ? 1 : (0.32 + 0.68 * arriving)
       led.style.opacity = (built || s > 1.0) ? macPulse.toFixed(3) : 0
       ledg.style.opacity = (built || s > 1.0) ? (macPulse * 0.95).toFixed(3) : 0
       actors.forEach((a, i) => {
-        const k = built ? 1 : spring(s - i * 0.32, 7.6, 0.66)
-        a.style.opacity = clamp(k)
-        a.style.transform = `translateY(${fx(14 * (1 - k))}px)`
+        const k = built ? 1 : soft(s, i * 0.45, i * 0.45 + 0.4)
+        a.style.opacity = k
+        a.style.transform = `translateY(${fx(10 * (1 - k))}px)`
       })
     }
     onLang.push(() => {
@@ -601,7 +652,7 @@
         syncScale()
         root.classList.add('rise')
         root.classList.remove('intro')
-        setTimeout(() => root.classList.remove('rise'), 1150)
+        setTimeout(() => root.classList.remove('rise'), 1100)
       }
       const begin = () => { timer = setTimeout(settle, OPEN * 1000) }
       place()
