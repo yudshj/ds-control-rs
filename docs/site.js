@@ -444,13 +444,14 @@
       <mask id="ts-pm" maskUnits="userSpaceOnUse" x="-20" y="-20" width="680" height="520"><rect x="-20" y="-20" width="680" height="520" fill="#fff" stroke="none"/><path d="${BODY}" fill="#000" stroke="none"/></mask>
       <mask id="ts-pt" maskUnits="userSpaceOnUse" x="-20" y="-20" width="680" height="520"><rect x="-20" y="-20" width="680" height="520" fill="#fff" stroke="none"/><g fill="#000" stroke="none"><path d="${BODY}"/><path d="${L1}"/><path d="${L1}" ${FLIP}/></g></mask>
       <mask id="ts-vm" maskUnits="userSpaceOnUse" x="598" y="0" width="296" height="200"><rect x="598" y="0" width="296" height="200" fill="url(#ts-vg)" stroke="none"/></mask>
-      <clipPath id="ts-pc"><path d="${BODY}"/></clipPath></defs>
+      <clipPath id="ts-pc"><path d="${BODY}"/></clipPath>
+      <path id="ts-track" d="M260 96H1220"/></defs>
       <g class="p"><path class="bust k1" d="M156 190C144 172 114 169 103 155C97 146 96 135 98 123C113 112 121 92 119 67C117 39 101 21 80 21C57 21 42 41 44 67C45 87 53 98 54 114C55 132 50 145 36 155C22 165 6 170 -4 190"/>
         <path class="k2" d="M98 123C86 125 74 119 66 107"/><path class="k3" d="M84 28C100 37 107 54 104 76C102 88 99 98 94 106"/></g>
       <g id="t-silks"><path class="silk1 bloom" data-silk="0"/><path class="silk2" data-silk="1"/><path class="silk2" data-silk="2"/><path class="silk1" data-silk="0"/></g>
       <g class="p">${drawPad(352.2, 13.5, 0.384)}</g>
       <g id="t-outs"><path class="out bloom" data-out="1"/><path class="out" data-out="1"/><path class="out o2" data-out="2"/></g>
-      <g mask="url(#ts-vm)"><g id="t-poems"><text class="poem halo" x="0" y="0"></text><text class="poem" x="0" y="0"></text></g></g>
+      <g mask="url(#ts-vm)"><g id="t-poems"><text class="poem halo"><textPath id="t-tp0" href="#ts-track"></textPath></text><text class="poem"><textPath id="t-tp1" href="#ts-track"></textPath></text></g></g>
       <g class="p"><g id="t-mac">${drawMac(985, 101, 142, -27, 24)}</g></g></svg>`
 
     const svg = $('#t-svg')
@@ -458,7 +459,9 @@
     const silks = $$('[data-silk]', svg)
     const outs = $$('[data-out]', svg)
     const poems = $$('.poem', svg)
-    const [l2, lamps, led, ledg, silkWrap, outWrap, poemWrap] = ['l2', 'lamps', 'led', 'ledg', 'silks', 'outs', 'poems'].map((id) => $(`#t-${id}`))
+    const tpaths = [$('#t-tp0'), $('#t-tp1')]
+    const track = $('#ts-track')
+    const [l2, lamps, led, ledg, silkWrap, outWrap] = ['l2', 'lamps', 'led', 'ledg', 'silks', 'outs'].map((id) => $(`#t-${id}`))
     const shuffle = (arr) => {
       const a = arr.slice()
       for (let i = a.length - 1; i > 0; i--) {
@@ -490,24 +493,29 @@
       if (step >= enDeck.length) enDeck = enDeck.concat(buildEnDeck(false))
       return enDeck[step]
     }
-    /* Each verse gets its own random cubic Bezier trajectory from controller into Mac mini's vortex. */
+    /* Multi-bend random cubic Bezier track: characters bend individually along 3 alternating curves into Mac mini. */
     const rand = (a, b) => a + Math.random() * (b - a)
+    const LEAD = 320 // hidden lead-in / lead-out outside the feathered mask
     const curves = new Map()
     const getCurve = (step) => {
       let c = curves.get(step)
       if (!c) {
-        const kind = Math.floor(Math.random() * 3) // 0: high arc, 1: low dip, 2: S-wave
         const sign = Math.random() < 0.5 ? 1 : -1
-        const y1 = kind === 0 ? rand(-62, -32) : kind === 1 ? rand(20, 42) : sign * rand(30, 52)
-        const y2 = kind === 0 ? rand(-50, -20) : kind === 1 ? rand(14, 34) : -sign * rand(24, 44)
-        c = {
-          y0: 90 + rand(-12, 10),
-          y1: 90 + y1,
-          y2: 90 + y2,
-          y3: 98, // vortex center on Mac mini front edge
-          x1: rand(650, 720),
-          x2: rand(790, 865),
+        const y0 = 96 + rand(-8, 8)
+        const y1 = 96 + sign * rand(22, 32)
+        const y2 = 96 - sign * rand(20, 30)
+        const y3 = 96 + sign * rand(14, 24)
+        const y4 = 100 // vortex centre at Mac mini
+        const xs = [598, rand(658, 682), rand(732, 760), rand(812, 836), 894]
+        const ys = [y0, y1, y2, y3, y4]
+        let mid = ''
+        for (let i = 0; i < 4; i++) {
+          const mx = (xs[i] + xs[i + 1]) / 2
+          mid += `C${fx(mx)} ${fx(ys[i])} ${fx(mx)} ${fx(ys[i + 1])} ${fx(xs[i + 1])} ${fx(ys[i + 1])}`
         }
+        const d = `M${fx(xs[0] - LEAD)} ${fx(y0)}L${fx(xs[0])} ${fx(y0)}${mid}L${fx(xs[4] + LEAD)} ${fx(y4)}`
+        const vis = `M${fx(xs[0])} ${fx(y0)}${mid}`
+        c = { d, vis, xs, ys, len: 0 }
         curves.set(step, c)
         if (curves.size > 16) curves.delete(step - 16)
       }
@@ -521,10 +529,13 @@
       return d
     }
     const OPEN = 3.0 // seconds of the opening
-    const EVERY = 4.0 // one continuous accelerating stream from the first frame onward
+    const EVERY = 3.6 // one continuous vortex-accelerated cadence
     let opening = root.classList.contains('intro')
     let grow = 1
     let shown = ''
+    let activeStep = -1
+    let baseSize = 44
+    let baseLs = 5
     let poemLen = 220
     let lastS = 2.0
     let start = 0
@@ -538,52 +549,56 @@
       svg.classList.toggle('LG', visW > 640)
       svg.classList.toggle('SM', visW <= 640)
     }
+    /* Exponential vortex suction: brisk clear entry, then ~13.5x acceleration as Mac mini pulls it in. */
+    const VORTEX_K = 2.6
+    const VORTEX_DEN = Math.exp(VORTEX_K) - 1
+    const suction = (k) => (Math.exp(VORTEX_K * clamp(k)) - 1) / VORTEX_DEN
     const setPoem = (text, step, progress) => {
+      const c = getCurve(step)
+      if (step !== activeStep) {
+        activeStep = step
+        track.setAttribute('d', c.d)
+        c.len = track.getTotalLength() || (296 + LEAD * 2)
+      }
       if (text !== shown) {
         shown = text
         const chars = [...text].length
-        const ls = zh ? (chars > 5 ? 2.5 : 5) : 0
+        baseLs = zh ? (chars > 5 ? 2.5 : 4.5) : 0
+        baseSize = zh ? 43 : 40
+        tpaths.forEach((tp) => { tp.textContent = text })
         poems.forEach((p) => {
-          p.textContent = text
-          p.removeAttribute('font-size')
-          p.style.letterSpacing = zh ? `${ls}px` : ''
-          p.setAttribute('dx', fx(ls / 2))
+          p.setAttribute('font-size', baseSize)
+          p.style.letterSpacing = zh ? `${baseLs}px` : ''
         })
-        const len = text ? poems[1].getComputedTextLength() : 0
-        if (len > 276) {
-          const sz = fx((zh ? 44 : 42) * (276 / len))
-          poems.forEach((p) => p.setAttribute('font-size', sz))
-          poemLen = 276
+        const len = text ? tpaths[1].getComputedTextLength() : 0
+        if (len > 272) {
+          baseSize = fx(baseSize * (272 / len))
+          poems.forEach((p) => p.setAttribute('font-size', baseSize))
+          poemLen = 272
         } else {
           poemLen = len || 200
         }
       }
-      if (calm) {
-        poemWrap.setAttribute('transform', 'translate(746 96)')
-        return
-      }
-      /* Vortex gravity curve: gentle float out of controller, then accelerating suction into Mac mini. */
-      const k = clamp(progress)
-      const q = 0.42 * k + 0.58 * Math.pow(k, 3.0)
-      const c = getCurve(step)
-      const x0 = 598 - poemLen / 2 - 14
-      const x3 = 894 + poemLen / 2 + 14
-      const m = 1 - q
-      const x = m * m * m * x0 + 3 * m * m * q * c.x1 + 3 * m * q * q * c.x2 + q * q * q * x3
-      const y = m * m * m * c.y0 + 3 * m * m * q * c.y1 + 3 * m * q * q * c.y2 + q * q * q * c.y3
-      const dx = 3 * m * m * (c.x1 - x0) + 6 * m * q * (c.x2 - c.x1) + 3 * q * q * (x3 - c.x2)
-      const dy = 3 * m * m * (c.y1 - c.y0) + 6 * m * q * (c.y2 - c.y1) + 3 * q * q * (c.y3 - c.y2)
-      /* Subtle tidal stretch + vertical pinch as the verse accelerates into the Mac mini vortex. */
-      const pull = Math.pow(clamp((q - 0.42) / 0.58), 1.7)
-      const sx = 1 + 0.18 * pull
-      const sy = 1 - 0.44 * pull
-      const deg = Math.atan2(dy, dx) * (180 / Math.PI) * (0.28 + 0.34 * pull)
-      poemWrap.setAttribute('transform', `translate(${fx(x)} ${fx(y)}) rotate(${fx(deg)}) scale(${fx(sx)} ${fx(sy)})`)
+      const midLen = Math.max(296, c.len - LEAD * 2)
+      const startOff = LEAD - poemLen / 2 - 10
+      const endOff = LEAD + midLen + poemLen / 2 + 14
+      const q = calm ? 0.5 : suction(progress)
+      const off = startOff + q * (endOff - startOff)
+      /* As the vortex pulls harder near Mac mini, compress letter spacing & scale down slightly. */
+      const pull = calm ? 0 : Math.pow(clamp((q - 0.52) / 0.48), 1.5)
+      const sz = fx(baseSize * (1 - 0.24 * pull))
+      const ls = zh ? fx(baseLs * (1 - 0.7 * pull)) : 0
+      poems.forEach((p) => {
+        p.setAttribute('font-size', sz)
+        if (zh) p.style.letterSpacing = `${ls}px`
+      })
+      tpaths.forEach((tp) => tp.setAttribute('startOffset', fx(off)))
+      return { c, q }
     }
     /** Draw second `s`; `built` skips the intro build-up. */
     function draw(s, built) {
       lastS = s
-      const t0 = Math.max(0, s - 0.12)
+      const t0 = Math.max(0, s - 0.1)
       const step = calm ? 0 : Math.floor(t0 / EVERY)
       const u = t0 % EVERY
       const ph = calm ? 1.15 : s * 5
@@ -592,22 +607,23 @@
         : soft(u, 0.0, 0.4) * (1 - soft(u, 2.2, 2.9)) * (0.55 + 0.45 * Math.abs(Math.sin(s * 5.2) * Math.cos(s * 2.1)))
       const held = calm ? 1 : clamp(loud * 2.2)
       const sFront = built ? 1 : clamp((s - 0.2) / 0.5)
-      const oFront = built ? 1 : clamp((s - 0.75) / 0.55)
       silks.forEach((p) => {
         const [a, fr, o] = SILK[p.dataset.silk]
         p.setAttribute('d', pathOf(126, 126 + 226 * sFront, (k) => 96 + 4 * k + a * (0.06 + 0.94 * loud) * Math.sin(k * Math.PI) ** 1.6 * Math.sin(k * fr - ph + o)))
       })
+      silkWrap.style.opacity = built ? 1 : soft(s, 0.15, 0.35)
+      const progress = calm ? 0.5 : clamp(u / (EVERY - 0.2))
+      const { c, q } = setPoem(pickVerse(step), step, progress)
+      /* Subtle silk ribbon echoes the same multi-bend track behind the verse, tapering into the vortex. */
       outs.forEach((p) => {
         const o = +p.dataset.out
-        p.setAttribute('d', pathOf(590, 590 + 310 * oFront, (k) => 154 + (o === 1 ? 3.5 : -5) * (1 - k) ** 1.5 * Math.sin(k * 15 - ph + o)))
+        p.setAttribute('d', c.vis)
+        p.setAttribute('transform', o === 2 ? `translate(0 ${fx(12 + 4 * Math.sin(ph * 0.7))})` : 'translate(0 18)')
       })
-      silkWrap.style.opacity = built ? 1 : soft(s, 0.15, 0.35)
-      outWrap.style.opacity = built ? 1 : soft(s, 0.7, 0.95)
-      const progress = calm ? 0.5 : clamp((u - 0.08) / (EVERY - 0.38))
-      setPoem(pickVerse(step), step, progress)
+      outWrap.style.opacity = ((built ? 1 : soft(s, 0.55, 0.85)) * (0.34 + 0.22 * Math.sin(q * Math.PI))).toFixed(3)
       l2.style.transform = `translateY(${(6 * held).toFixed(2)}px)`
       lamps.style.opacity = (0.45 + 0.55 * held).toFixed(3)
-      const arriving = soft(progress, 0.66, 0.88) * (1 - soft(progress, 0.94, 1.0))
+      const arriving = soft(q, 0.55, 0.86) * (1 - soft(q, 0.95, 1.0))
       const macPulse = calm ? 1 : (0.32 + 0.68 * arriving)
       led.style.opacity = (built || s > 1.0) ? macPulse.toFixed(3) : 0
       ledg.style.opacity = (built || s > 1.0) ? (macPulse * 0.95).toFixed(3) : 0
