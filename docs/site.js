@@ -379,38 +379,28 @@
    * voice(s) is how loud the person is at second s. Everything to the right hears it a little later. */
   const APPLE = 'M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701'
   const talk = $('#talk')
-  talk.innerHTML = `<svg viewBox="0 0 640 124" aria-hidden="true"><defs>
-    ${lin('t-skin', stop(0, '#f4f6fa') + stop(1, '#c3cad6'))}${lin('t-hair', stop(0, '#3b4456') + stop(1, '#232937'))}${lin('t-shell', stop(0, '#ffffff') + stop(1, '#b9c0cd'))}
-    ${lin('t-top', stop(0, '#eceff4') + stop(1, '#c9ced8'))}${lin('t-front', stop(0, '#b4bac6') + stop(1, '#858c9a'))}
-    <radialGradient id="t-glow"><stop offset="0" style="stop-color:var(--light)" stop-opacity=".55"/><stop offset="1" style="stop-color:var(--light)" stop-opacity="0"/></radialGradient></defs>
-    <g class="p">
-      <path d="M8 122C10 104 22 97 38 93L66 92C82 95 92 104 95 122Z" style="fill:var(--light)"/>
-      <path d="M37 76V94C44 104 60 104 66 95V82Z" fill="#aeb6c4"/>
-      <path d="M30 44C30 22 44 10 61 10C78 10 88 22 88 38C88 42 87.500 44 88.500 47L95.500 58C97 60.500 95.500 62.500 92.500 62.800L90.500 63C90.300 66 91.500 67 91.500 68.500C91.500 70 90 70.500 90 71.500C91.500 73 91.300 75 89.800 76.500C90.500 81 86 86.500 79 87C70 87.500 60 86 52 82C38 76 30 62 30 44Z" fill="url(#t-skin)"/>
-      <path id="t-mouth" d="M93 66.500L78 70.500L93 74.500Z" fill="#0c1220"/>
-      <path d="M27 60C20 32 34 4 62 4C78 4 90 12 90 26C84 30 72 30 66 28C66 38 62 44 58 48C54 44 48 45 48 51C48 57 52 59 54 61C52 68 48 74 44 80C34 76 29 68 27 60Z" fill="url(#t-hair)"/>
-      <circle cx="80.500" cy="45" r="2.600" fill="#232937"/>
-    </g>
-    <path class="w" id="t-w1"/><path class="w" id="t-w2"/>
-    <g class="p"><g transform="translate(236 3) scale(.26)">
-      <ellipse id="t-halo" cx="320" cy="190" rx="400" ry="290" fill="url(#t-glow)"/>
-      <g id="t-l2"><path d="${L2}" fill="#4d566a"/><path d="${L2}" id="t-l2on" style="fill:var(--light)"/></g><path d="${L2}" ${FLIP} fill="#4d566a"/>
-      <path d="${L1}" fill="#79839a"/><path d="${L1}" ${FLIP} fill="#79839a"/>
-      <path d="${BODY}" fill="url(#t-shell)"/><g clip-path="url(#p-body)"><path d="${CENTRE}" fill="#151922"/></g>
-      <path d="${TOUCH}" fill="#f7f8fb"/>
-      <g fill="none" stroke-linecap="round" style="stroke:var(--light)">${LIGHTS.map((d) => `<path d="${d}" stroke-width="13"/>`).join('')}</g>
-      <g fill="#8b94a6">${[0, 90, 180, 270].map((a) => `<path d="${ARM}" transform="translate(133 185) rotate(${a})"/>`).join('')}${[[507, 148], [544, 185], [507, 222], [470, 185]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="16"/>`).join('')}</g>
-      <g fill="#2b3240" stroke="#4a5367" stroke-width="5"><circle cx="223" cy="268" r="36"/><circle cx="417" cy="268" r="36"/></g>
-    </g></g>
-    <g class="p"><ellipse id="t-lit" cx="578" cy="72" rx="96" ry="74" fill="url(#t-glow)"/>
-      <path d="M524 68C525 58 534 36 540 30C544 26 549 25 556 25H600C607 25 612 26 616 30C622 36 631 58 632 68Z" fill="url(#t-top)"/>
-      <path d="M523.500 67H632.500V98C632.500 105 628 109 621 109H535C528 109 523.500 105 523.500 98Z" fill="url(#t-front)"/>
-      <path d="M523.500 67.500H632.500" stroke="#fff" stroke-opacity=".75" stroke-width="1.500"/>
-      <path d="${APPLE}" transform="translate(561 32.500) scale(1.42 1.14)" fill="#3a4150"/>
-      <g fill="#2b303b"><rect x="537" y="86" width="14" height="5" rx="2.500"/><rect x="557" y="86" width="14" height="5" rx="2.500"/><circle cx="605" cy="88.500" r="3"/></g><circle id="t-led" cx="619" cy="88.500" r="2.400" fill="#fff"/></g></svg>`
+  /* Line drawing only: one stroke width, no fills. Voice wave enters the controller; typed text flows into Mac mini. */
+  talk.innerHTML = `<svg viewBox="0 0 640 124" aria-hidden="true">
+    <g class="p"><path id="t-face"/></g>
+    <path class="w" id="t-w1"/>
+    <g class="p" id="t-pad"><g transform="translate(236 4) scale(.26)" stroke-width="9.2">
+      <g id="t-l2"><path d="M106,67 C103,38 118,9 152,8 C182,7 195,26 195,53"/></g><path d="M106,67 C103,38 118,9 152,8 C182,7 195,26 195,53" ${FLIP}/>
+      <path d="${BODY}"/><path d="M213,84 L221,186 Q223,205 240,205 H400 Q417,205 419,186 L427,84"/>
+      <path d="M133,161 V209 M109,185 H157"/><circle cx="223" cy="272" r="32"/><circle cx="417" cy="272" r="32"/>
+      <path d="M507,152 v.1 M540,185 h.1 M507,218 v.1 M474,185 h.1" stroke-width="19"/></g></g>
+    <g id="t-msg"><text class="txt" id="t-txt" x="410" y="66" dominant-baseline="central"></text><line class="cur" id="t-cur" x1="410" y1="52" x2="410" y2="80"/></g>
+    <g class="p" id="t-mac"><path d="M524 68C525 58 534 36 540 30C544 26 549 25 556 25H600C607 25 612 26 616 30C622 36 631 58 632 68V97C632 104 628 108 621 108H535C528 108 524 104 524 97ZM524 68H632"/>
+      <path d="${APPLE}" transform="translate(562 33) scale(1.34 1.1)" stroke-width="1.7"/>
+      <path d="M539 88H549M559 88H569"/><path id="t-led" d="M616 88h.1" stroke-width="5"/></g></svg>`
   {
     const at = (id) => $(`#t-${id}`)
-    const [mouth, w1, w2, halo, l2, l2on, lit, led] = ['mouth', 'w1', 'w2', 'halo', 'l2', 'l2on', 'lit', 'led'].map(at)
+    const [face, w1, msg, txt, cur, pad, l2, mac, led] = ['face', 'w1', 'msg', 'txt', 'cur', 'pad', 'l2', 'mac', 'led'].map(at)
+    const heat = (el, k) => { el.style.stroke = `color-mix(in srgb, var(--ice) ${Math.round(100 * clamp(k))}%, var(--ink))` }
+    /* One line from the nape over the head to the throat; `o` drops the jaw. */
+    const profile = (o) => `M36 119C39 109 38 100 34 92C22 84 16 68 16 52C16 26 34 8 60 8C82 8 96 22 97 42C97 46 97 48 99 51L106 62C108 65 106 67.500 102 68L100 68.500C100 71 101 72 101 74L91 ${76 + o * 0.4}L${100 - o * 0.3} ${78 + o}C100 ${81 + o} 99 ${82 + o} 99 ${84 + o}C99 ${93 + o} 92 ${97 + o} 80 ${96 + o * 0.7}C76 ${96 + o * 0.6} 74 ${99 + o * 0.4} 74 103C74 109 76 114 79 119`
+    const PHRASES = [['你好啊', 'Hello'], ['发消息', 'Send'], ['写代码', 'Code']]
+    let shown = ''
+    let lastS = 1.9
     const actors = $$('.p', talk)
     const soft = (s, a, b) => { const k = clamp((s - a) / (b - a)); return k * k * (3 - 2 * k) }
     const OPEN = 2.8 // seconds of the opening
@@ -428,27 +418,74 @@
       let d = ''
       for (let i = 0; i <= 44 * front; i++) {
         const k = i / 44
-        const y = 62 + Math.sin(k * 21 - s * 13) * Math.sin(k * Math.PI) * (1.2 + 23 * voice(s - late - k * 0.35))
+        const y = 66 + Math.sin(k * 21 - s * 13) * Math.sin(k * Math.PI) * (1.2 + 23 * voice(s - late - k * 0.35))
         d += `${i ? 'L' : 'M'}${(x0 + k * 104).toFixed(1)} ${y.toFixed(1)}`
       }
       return d
     }
+    /* Typed text streams from the controller into Mac mini, synced to the voice cadence. */
+    function drawText(s, built) {
+      const inOpen = !calm && s < OPEN + 0.4
+      const elapsed = Math.max(0, s - OPEN - 0.4)
+      const cycle = inOpen ? 0 : Math.floor(elapsed / EVERY) + 1
+      const phrase = t(PHRASES[cycle % PHRASES.length])
+      const u = inOpen ? s : elapsed % EVERY
+      let count = phrase.length
+      let alpha = 1
+      let shift = 0
+      let receive = 0
+      if (calm) {
+        count = phrase.length
+        alpha = 1
+        receive = 0.7
+      } else if (inOpen) {
+        const p = clamp((u - 0.85) / 1.0)
+        count = Math.floor(p * phrase.length + 0.001)
+        alpha = soft(u, 0.8, 0.95)
+        receive = soft(u, 1.25, 1.95)
+        if (built) { count = phrase.length; alpha = 1; receive = 0.8 }
+      } else {
+        const p = clamp((u - 1.45) / 1.35)
+        count = Math.floor(p * phrase.length + 0.001)
+        const fadeIn = soft(u, 1.35, 1.55)
+        const send = soft(u, 4.35, 4.95)
+        alpha = fadeIn * (1 - send)
+        shift = 22 * send
+        receive = clamp(soft(u, 1.8, 2.4) * (1 - soft(u, 4.75, 5.25)) + send * 0.9)
+      }
+      const next = phrase.slice(0, count)
+      if (next !== shown) {
+        shown = next
+        txt.textContent = next
+      }
+      const len = next ? txt.getComputedTextLength() : 0
+      const x0 = 460 - (len + 6) / 2
+      txt.setAttribute('x', x0.toFixed(1))
+      const cx = x0 + len + 4
+      cur.setAttribute('x1', cx.toFixed(1))
+      cur.setAttribute('x2', cx.toFixed(1))
+      const blink = calm ? 1 : (count < phrase.length ? 1 : (Math.sin(s * 9) > -0.15 ? 1 : 0.15))
+      cur.style.opacity = blink
+      msg.style.opacity = alpha
+      msg.style.transform = `translateX(${shift.toFixed(1)}px)`
+      return receive
+    }
     /** Draw second `s`; `built` skips the build-up. */
     function draw(s, built) {
+      lastS = s
       const v = voice(s)
-      const pad = voice(s - 0.4)
-      const mac = voice(s - 0.85)
-      const held = clamp(pad * 4)
-      mouth.style.cssText = `transform:translateY(${(70.5 * (1 - (0.12 + v))).toFixed(2)}px) scaleY(${(0.12 + v).toFixed(3)})`
+      const held = clamp(voice(s - 0.4) * 4)
+      face.setAttribute('d', profile(9 * v))
       w1.setAttribute('d', wave(118, s, 0, built ? 1 : clamp((s - 0.4) / 0.4)))
-      w2.setAttribute('d', wave(408, s, 0.45, built ? 1 : clamp((s - 1.1) / 0.4)))
-      halo.style.opacity = 0.25 + 0.75 * pad
+      const receive = drawText(s, built)
+      heat(pad, held * 0.45)
+      heat(l2, held)
       l2.style.transform = `translateY(${7 * held}px)`
-      l2on.style.opacity = held
-      lit.style.opacity = 0.15 + 0.85 * mac
+      heat(mac, receive)
       led.style.opacity = built || s > 1.5 ? 1 : 0
       actors.forEach((a, i) => { const k = built ? 1 : soft(s, i * 0.6, i * 0.6 + 0.35); a.style.opacity = k; a.style.transform = `translateY(${10 * (1 - k)}px)` })
     }
+    onLang.push(() => { shown = ''; draw(lastS, calm || (!opening && lastS > OPEN)) })
     const loop = (now) => { start ||= now; const s = (now - start) / 1000; draw(s, !opening && s > OPEN); raf = requestAnimationFrame(loop) }
     if (calm) draw(1.9, true)
     else watch(talk, (on) => { cancelAnimationFrame(raf); if (on) raf = requestAnimationFrame(loop) })
