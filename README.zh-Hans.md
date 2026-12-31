@@ -5,7 +5,7 @@
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong>
   &nbsp;&nbsp;|&nbsp;&nbsp;
-  <a href="#效果演示">效果演示</a> · <a href="#核心特性">核心特性</a> · <a href="#出厂默认人体工学键位">默认键位</a> · <a href="#系统架构">系统架构</a> · <a href="#本地构建与安装">本地构建</a>
+  <a href="https://yudshj.github.io/ds-control-rs/"><strong>项目官网</strong></a> · <a href="#效果演示">效果演示</a> · <a href="#核心特性">核心特性</a> · <a href="#出厂默认人体工学键位">默认键位</a> · <a href="#系统架构">系统架构</a> · <a href="#本地构建与安装">本地构建</a>
 </p>
 
 <p align="center">

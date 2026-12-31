@@ -5,7 +5,7 @@
 <p align="center">
   <strong>English</strong> · <a href="README.zh-Hans.md">简体中文</a>
   &nbsp;&nbsp;|&nbsp;&nbsp;
-  <a href="#demo">Demo</a> · <a href="#key-features">Features</a> · <a href="#default-ergonomic-layout">Layout</a> · <a href="#architecture">Architecture</a> · <a href="#build--local-installation">Build</a>
+  <a href="https://yudshj.github.io/ds-control-rs/"><strong>Website</strong></a> · <a href="#demo">Demo</a> · <a href="#key-features">Features</a> · <a href="#default-ergonomic-layout">Layout</a> · <a href="#architecture">Architecture</a> · <a href="#build--local-installation">Build</a>
 </p>
 
 <p align="center">
