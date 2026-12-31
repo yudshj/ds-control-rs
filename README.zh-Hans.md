@@ -156,3 +156,5 @@ open "/Applications/DS Control.app"
 
 - 使用 Rust、Tauri 2、CoreAudio HAL 插件组件以及内置 [Opus](https://opus-codec.org/) 编解码器（详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）。
 - 基于 [MIT License](LICENSE) 开源。
+
+[![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

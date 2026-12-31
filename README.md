@@ -166,3 +166,5 @@ After first launch:
 
 - Built with Rust, Tauri 2, CoreAudio HAL plug-in components, and vendored [Opus](https://opus-codec.org/) (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
 - Licensed under the [MIT License](LICENSE).
+
+[![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

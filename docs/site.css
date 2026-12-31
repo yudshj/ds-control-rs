@@ -413,6 +413,9 @@ html[lang='zh-Hans'] h1, html[lang='zh-Hans'] .sec-head h2, html[lang='zh-Hans']
 .foot p:first-child a { margin-right: 20px; }
 .foot a { text-decoration: none; color: var(--sub); }
 .foot a:hover { color: var(--ink); text-decoration: underline; }
+.foot .dsh { flex-basis: 100%; margin-top: 8px; }
+.foot .dsh a { display: inline-block; }
+.foot .dsh img { display: block; width: 121px; height: 20px; }
 .wordmark {
   height: 0.64em; margin-top: 30px; overflow: hidden; font: 700 clamp(44px, 15.6vw, 330px) / 0.86 var(--display); letter-spacing: -0.055em; text-align: center; white-space: nowrap; user-select: none; -webkit-user-select: none;
   color: transparent; background: linear-gradient(rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.045) 92%); -webkit-background-clip: text; background-clip: text;
