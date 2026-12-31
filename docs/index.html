@@ -28,23 +28,22 @@
 <body>
 <a class="skip" href="#main"><span lang="zh-Hans">跳到正文</span><span lang="en">Skip to content</span></a>
 
-<header class="top">
+<header class="top" id="header">
   <div class="wrap top-in">
-    <a class="brand" href="#top"><img src="favicon.png" width="28" height="28" alt="">DS Control RS</a>
+    <a class="brand" href="#top"><img src="favicon.png" width="28" height="28" alt=""><span>DS Control RS</span><sup>v1.0.0</sup></a>
     <nav id="nav" data-aria="页面导航|Page">
-      <a href="#features"><span lang="zh-Hans">功能</span><span lang="en">Features</span></a>
-      <a href="#play"><span lang="zh-Hans">交互体验</span><span lang="en">Try it</span></a>
-      <a href="#interface"><span lang="zh-Hans">实机与键位</span><span lang="en">Interface &amp; layout</span></a>
-      <a href="#architecture"><span lang="zh-Hans">架构</span><span lang="en">Architecture</span></a>
+      <a href="#play"><span lang="zh-Hans">试手感</span><span lang="en">Try it</span></a>
+      <a href="#interface"><span lang="zh-Hans">界面</span><span lang="en">Interface</span></a>
       <a href="#build"><span lang="zh-Hans">构建</span><span lang="en">Build</span></a>
     </nav>
     <div class="lang" role="group" data-aria="语言|Language">
       <button type="button" data-lang="zh">中文</button><button type="button" data-lang="en">EN</button>
     </div>
-    <a class="btn btn-sm gh" href="https://github.com/yudshj/ds-control-rs">
-      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.580 0 0 3.580 0 8c0 3.540 2.290 6.530 5.470 7.590.4.070.550-.170.550-.380 0-.190-.010-.820-.010-1.490-2.010.370-2.530-.490-2.690-.940-.090-.230-.480-.940-.820-1.130-.280-.150-.680-.520-.010-.530.630-.010 1.080.580 1.230.820.720 1.210 1.870.870 2.330.660.070-.520.280-.870.510-1.070-1.780-.200-3.640-.890-3.640-3.950 0-.870.310-1.590.820-2.150-.080-.200-.360-1.020.080-2.120 0 0 .670-.210 2.200.820.640-.180 1.320-.270 2-.270s1.360.090 2 .270c1.530-1.040 2.200-.820 2.200-.820.440 1.100.160 1.920.080 2.120.510.560.820 1.270.820 2.150 0 3.070-1.870 3.750-3.650 3.950.290.250.540.730.540 1.480 0 1.070-.010 1.930-.010 2.200 0 .210.150.460.550.380A8.010 8.010 0 0 0 16 8c0-4.420-3.580-8-8-8z"/></svg>
-      <span>GitHub</span>
-    </a>
+    <button type="button" class="snd" id="snd" role="switch" aria-checked="true" data-aria="声音|Sound">
+      <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8v4h2.800L10 15.500v-11L5.800 8z" fill="currentColor"/><g class="s-on"><path d="M12.800 7.600a3.400 3.400 0 0 1 0 4.800"/><path d="M15.200 5.300a6.700 6.700 0 0 1 0 9.400"/></g><path class="s-off" d="M13 8l4 4M17 8l-4 4"/></svg>
+      <span class="s-on"><span lang="zh-Hans">声音开</span><span lang="en">Sound on</span></span><span class="s-off"><span lang="zh-Hans">声音关</span><span lang="en">Sound off</span></span>
+    </button>
+    <a class="btn btn-sm gh" href="https://github.com/yudshj/ds-control-rs" aria-label="GitHub"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.580 0 0 3.580 0 8c0 3.540 2.290 6.530 5.470 7.590.4.070.550-.170.550-.380 0-.190-.010-.820-.010-1.490-2.010.370-2.530-.490-2.690-.940-.090-.230-.480-.940-.820-1.130-.280-.150-.680-.520-.010-.530.630-.010 1.080.580 1.230.820.720 1.210 1.870.870 2.330.660.070-.520.280-.870.510-1.070-1.780-.200-3.640-.890-3.640-3.950 0-.870.310-1.590.820-2.150-.080-.200-.360-1.020.080-2.120 0 0 .670-.210 2.200.820.640-.180 1.320-.270 2-.270s1.360.090 2 .270c1.530-1.040 2.200-.820 2.200-.820.440 1.100.160 1.920.080 2.120.510.560.820 1.270.820 2.150 0 3.070-1.870 3.750-3.650 3.950.290.250.540.730.540 1.480 0 1.070-.010 1.930-.010 2.200 0 .210.150.460.550.380A8.010 8.010 0 0 0 16 8c0-4.420-3.580-8-8-8z"/></svg></a>
     <button class="menu" type="button" aria-controls="nav" aria-expanded="false" data-aria="菜单|Menu"><i></i><i></i></button>
   </div>
 </header>
@@ -52,68 +51,50 @@
 <main id="main">
 
 <section class="hero wrap" id="top">
-  <div class="hero-copy">
-    <p class="badge">macOS 14+ <b>·</b> Apple Silicon <b>·</b> Rust + Tauri 2 <b>·</b> MIT</p>
-    <h1><span lang="zh-Hans"><span class="nb">把 PS5 手柄，</span><span class="nb">变成顺手的</span> <span class="nb">Mac 办公外设</span></span><span lang="en">Turn Your DualSense Into a Tactile macOS Controller</span></h1>
-    <p class="lede"><span lang="zh-Hans">按住 L2 说话，扣下 R2 发送，推动右摇杆滚动。扳机有阻力，滚动有刻度，灯条随人声律动。</span><span lang="en">Hold L2 to talk, pull R2 to send, push the right stick to scroll. The triggers resist, the scroll clicks, and the lightbar follows your voice.</span></p>
-    <div class="cta">
-      <a class="btn btn-main" href="https://github.com/yudshj/ds-control-rs"><span lang="zh-Hans">GitHub 查看源码</span><span lang="en">View source on GitHub</span></a>
-      <a class="btn" href="#features" id="watch"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path fill="currentColor" d="M2.500 1.200v9.600L10.500 6z"/></svg><span lang="zh-Hans">观看 12s 演示</span><span lang="en">Watch the 12 s demo</span></a>
-    </div>
-    <dl class="stats">
-      <div><dt><span lang="zh-Hans">蓝牙链路间隔</span><span lang="en">BT link</span></dt><dd>7.5 <small>ms</small></dd></div>
-      <div><dt><span lang="zh-Hans">稳态 CPU</span><span lang="en">Steady CPU</span></dt><dd>~2–3<small>%</small></dd></div>
-      <div><dt><span lang="zh-Hans">内存</span><span lang="en">RAM</span></dt><dd>~70 <small>MB</small></dd></div>
-      <div><dt><span lang="zh-Hans">可映射输入</span><span lang="en">Inputs</span></dt><dd>25</dd></div>
-    </dl>
+  <h1><span lang="zh-Hans"><span class="nb">按住说话，</span><span class="nb">扣下发送。</span></span><span lang="en"><span class="nb">Hold to talk.</span> <span class="nb">Pull to send.</span></span></h1>
+  <p class="lede"><span lang="zh-Hans">把 PS5 手柄变成<b>摸得到回弹</b>的 Mac 外设。</span><span lang="en">Your PS5 DualSense, now a Mac controller you can <b>feel</b>.</span></p>
+  <div class="cta">
+    <a class="btn btn-main" href="https://github.com/yudshj/ds-control-rs"><span lang="zh-Hans">GitHub 查看源码</span><span lang="en">View source on GitHub</span></a>
+    <a class="btn" href="#features" id="watch"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path fill="currentColor" d="M2.500 1.200v9.600L10.500 6z"/></svg><span lang="zh-Hans">观看 12 秒演示</span><span lang="en">Watch the 12 s demo</span></a>
   </div>
-
   <div class="stage" id="stage">
-    <div class="pad" id="pad"><noscript><img src="media/hero-banner.svg" alt="DS Control RS"></noscript></div>
-    <div class="readout" id="readout" aria-live="off">
-      <div class="ro-main">
-        <p class="ro-head"><span class="cap" id="ro-key">L2</span><span id="ro-gesture"></span></p>
-        <h2 id="ro-title"></h2>
-        <p id="ro-desc"></p>
-      </div>
-      <figure class="ro-wave">
-        <svg viewBox="0 0 150 56" aria-hidden="true"><path class="base" d="M0 52H150"/><path class="line" id="ro-line" d=""/></svg>
-        <figcaption id="ro-cue"></figcaption>
-      </figure>
+    <div class="island" id="readout">
+      <span class="cap" id="ro-key">L2</span>
+      <h2 id="ro-title"></h2>
+      <svg viewBox="0 0 150 56" aria-hidden="true"><path class="base" d=""/><path class="line" id="ro-line" d=""/><circle id="ro-dot" r="7"/></svg>
+      <i class="led" aria-hidden="true"></i>
     </div>
+    <div class="pad" id="pad"><noscript><img src="media/hero-banner.svg" alt="DS Control RS"></noscript></div>
     <p class="hint" id="pad-hint"></p>
   </div>
 </section>
 
 <section class="sec wrap" id="features">
-  <div class="sec-head">
-    <h2><span lang="zh-Hans">12 秒，看完它怎么用</span><span lang="en">See how it works in 12 seconds</span></h2>
-  </div>
+  <div class="sec-head"><h2><span lang="zh-Hans">12 秒，看完它怎么用。</span><span lang="en">The whole idea, in 12 seconds.</span></h2></div>
   <div class="film">
-    <video id="film" autoplay muted loop playsinline controls preload="auto" width="1280" height="720" poster="media/hero-banner.svg" data-aria="DS Control RS 12 秒演示短片|DS Control RS 12-second demo reel">
+    <video id="film" autoplay muted loop playsinline preload="auto" width="1280" height="720" poster="media/hero-banner.svg" data-aria="DS Control RS 12 秒演示短片|DS Control RS 12-second demo reel">
       <source src="media/promo.mp4" type="video/mp4">
       <a href="media/demo.gif">demo.gif</a>
     </video>
+    <button type="button" class="film-btn" id="film-btn"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><path class="i-pause" d="M4 3h3v10H4zM9 3h3v10H9z"/><path class="i-play" d="M4.500 2.500v11l9-5.500z"/></svg></button>
   </div>
   <div class="acts" id="acts">
-    <button type="button" data-t="0"><time>0:00</time><span lang="zh-Hans">手柄与 Mac</span><span lang="en">DualSense, native on macOS</span></button>
+    <button type="button" data-t="0"><time>0:00</time><span lang="zh-Hans">手柄与 Mac</span><span lang="en">DualSense on macOS</span></button>
     <button type="button" data-t="2"><time>0:02</time><span lang="zh-Hans">按住 L2 说话</span><span lang="en">Hold L2 to talk</span></button>
     <button type="button" data-t="5"><time>0:05</time><span lang="zh-Hans">摸得到的 ⌘ Tab</span><span lang="en">⌘ Tab you can feel</span></button>
-    <button type="button" data-t="7"><time>0:07</time><span lang="zh-Hans">实机界面与指标</span><span lang="en">Live interface and numbers</span></button>
+    <button type="button" data-t="7"><time>0:07</time><span lang="zh-Hans">实机界面</span><span lang="en">The real interface</span></button>
   </div>
 </section>
 
 <section class="sec wrap" id="play">
-  <div class="sec-head">
-    <h2><span lang="zh-Hans">先在网页上试试手感</span><span lang="en">Try the feel right here</span></h2>
-    <p><span lang="zh-Hans">每张卡片都能操作。阻力参数、震动波形和 HID 字节都取自 <code>ds-core</code> 的真实定义。</span><span lang="en">Every card is live. Resistance values, haptic waveforms and HID bytes follow the real definitions in <code>ds-core</code>.</span></p>
-  </div>
-
+  <div class="sec-head"><h2><span lang="zh-Hans">别看了，上手。</span><span lang="en">Stop reading. Start pressing.</span></h2></div>
   <div class="bento">
     <article class="card c-voice" id="voice">
       <div class="bar" aria-hidden="true"></div>
-      <h3><span lang="zh-Hans">按住 L2，直接说</span><span lang="en">Hold L2 and just talk</span></h3>
-      <p class="sub"><span lang="zh-Hans">扣过 35% 行程，<kbd>Fn</kbd> 按下，蓝牙麦克风同步打开。松手后保留 400 ms 尾音。</span><span lang="en">Pull past 35% and <kbd>Fn</kbd> goes down as the Bluetooth mic opens. Release, and a 400 ms tail keeps your last word.</span></p>
+      <div class="txt">
+        <h3><span lang="zh-Hans">按住 L2，直接说。</span><span lang="en">Hold L2 and just talk.</span></h3>
+        <p class="sub"><span lang="zh-Hans">扣下就开麦，松手就停。最后一个字也不会丢。</span><span lang="en">Pull to open the mic, let go to stop. Your last word makes it in.</span></p>
+      </div>
       <div class="voice-rig">
         <button type="button" class="l2" id="l2btn" data-aria="按住 L2 模拟说话|Press and hold L2 to simulate talking"><strong>L2</strong><span><span lang="zh-Hans">按住我</span><span lang="en">Hold me</span></span></button>
         <div class="voice-mid">
@@ -122,23 +103,11 @@
           <div class="travel-lbl"><span id="travel-v">0%</span><span class="thr">35%</span><span id="mic-state" role="status"></span></div>
         </div>
       </div>
-      <div class="policy">
-        <div class="seg" id="policy" role="group" data-aria="开麦策略|Microphone policy">
-          <button type="button" aria-pressed="true"><span lang="zh-Hans">绑定 + 智能放行</span><span lang="en">Binding &amp; Smart</span></button>
-          <button type="button" aria-pressed="false"><span lang="zh-Hans">完全直通</span><span lang="en">Follow HAL</span></button>
-          <button type="button" aria-pressed="false"><span lang="zh-Hans">纯手动</span><span lang="en">Manual</span></button>
-        </div>
-        <div class="stack" id="policy-text">
-          <p class="on"><span lang="zh-Hans">按键绑定可以开麦，你允许的录音 App 也会放行。系统设置、控制中心这类后台进程不会误开麦。</span><span lang="en">Key bindings open the mic, and so do recording apps you allow. Background processes such as System Settings and ControlCenter are ignored.</span></p>
-          <p><span lang="zh-Hans">有 App 使用这支虚拟麦克风就开麦，不做筛选。</span><span lang="en">The mic opens whenever any app uses the virtual microphone, with no filtering.</span></p>
-          <p><span lang="zh-Hans">只听你的手动开关，其他情况一律不开麦。</span><span lang="en">Only your manual switch opens the mic. Nothing else can.</span></p>
-        </div>
-      </div>
     </article>
 
     <article class="card c-switch" id="switch">
-      <h3><span lang="zh-Hans"><kbd>L1</kbd> + <kbd>R1</kbd> 切换应用</span><span lang="en"><kbd>L1</kbd> + <kbd>R1</kbd> switches apps</span></h3>
-      <p class="sub"><span lang="zh-Hans">按住 L1 点 R1，零延迟唤出 <span class="nb">⌘ + Tab</span>。每切一次，音圈轻敲一下。</span><span lang="en">Hold L1, tap R1, and <span class="nb">⌘ + Tab</span> opens with zero delay. Each step lands as one voice-coil click.</span></p>
+      <h3><kbd>L1</kbd> + <kbd>R1</kbd> <span lang="zh-Hans">切换应用</span><span lang="en">switches apps</span></h3>
+      <p class="sub"><span lang="zh-Hans">按住 L1，点 R1。每切一次，手心敲一下。</span><span lang="en">Hold L1, tap R1. Every step is a click in your palms.</span></p>
       <div class="switcher" id="switcher"><div class="apps" id="apps"></div><p id="app-name"></p></div>
       <p class="sw-state" id="sw-state" role="status"></p>
       <div class="pads">
@@ -151,87 +120,97 @@
 
     <article class="card c-trig" id="trig">
       <h3><span lang="zh-Hans">五种扳机阻力</span><span lang="en">Five trigger feels</span></h3>
-      <p class="sub"><span lang="zh-Hans">L2 与 R2 各自独立设置。拖动滑块，感受阻力落在哪里。</span><span lang="en">L2 and R2 are set independently. Drag the slider to see where the force lands.</span></p>
-      <div class="seg wrapseg" id="modes" role="group" data-aria="扳机模式|Trigger mode"></div>
-      <svg class="curve" id="curve" viewBox="0 0 460 196" role="img" data-aria="扳机阻力曲线|Trigger force curve"></svg>
+      <p class="sub"><span lang="zh-Hans">拖动滑块，看阻力落在哪里。</span><span lang="en">Drag the slider to see where the force lands.</span></p>
+      <div class="seg" id="modes" role="group" data-aria="扳机模式|Trigger mode"></div>
+      <svg class="curve" id="curve" viewBox="0 0 460 174" role="img" data-aria="扳机阻力曲线|Trigger force curve"></svg>
       <input type="range" id="pull" min="0" max="100" value="45" data-aria="扳机行程|Trigger travel">
       <p class="curve-read"><span id="curve-v"></span><span id="curve-note"></span></p>
       <p class="bytes"><span>HID</span><code id="bytes"></code></p>
     </article>
 
     <article class="card c-scroll" id="scroll">
-      <h3><span lang="zh-Hans">有刻度的滚动</span><span lang="en">Scrolling with detents</span></h3>
-      <p class="sub"><span lang="zh-Hans">拖动摇杆，内容自然跟随。每滚过 120 px，音圈敲出一次 170 Hz、9 ms 的单脉冲，上限 20 Hz，不会糊成一片。</span><span lang="en">Drag the stick and content follows naturally. Every 120 px fires a single 170 Hz, 9 ms pulse, capped at 20 Hz so it never blurs.</span></p>
+      <div class="txt">
+        <h3><span lang="zh-Hans">有刻度的滚动</span><span lang="en">Scrolling with detents</span></h3>
+        <p class="sub"><span lang="zh-Hans">推动摇杆，内容跟着走。每 120&nbsp;px，敲一下。</span><span lang="en">Push the stick and the page follows. One click every 120&nbsp;px.</span></p>
+        <p class="fine"><span lang="zh-Hans">你听到的多了一层 2.2&nbsp;kHz，好让扬声器放得出来。手柄里只有 170&nbsp;Hz，用手心听。</span><span lang="en">Speakers can’t do 170&nbsp;Hz justice, so we added a 2.2&nbsp;kHz click. The real one lives in your palms.</span></p>
+      </div>
       <div class="scroll-rig">
         <div class="well"><button type="button" class="knob" id="knob" data-aria="拖动右摇杆，或按上下方向键|Drag the right stick, or use the up and down arrow keys"></button></div>
         <canvas id="ruler" aria-hidden="true"></canvas>
         <figure class="pulse" id="pulse">
           <svg viewBox="0 0 180 96" aria-hidden="true"><path class="base" d="M0 48H180"/><path class="line" id="pulse-line" d=""/></svg>
-          <figcaption><span>170 Hz · 9 ms</span><span><b id="ticks">0</b> <span lang="zh-Hans">次刻度</span><span lang="en">clicks</span></span></figcaption>
+          <figcaption><span>170&nbsp;Hz · 9&nbsp;ms</span><span><b id="ticks">0</b> <span lang="zh-Hans">次刻度</span><span lang="en">clicks</span></span></figcaption>
         </figure>
       </div>
-      <dl class="coils">
-        <div><dt><span lang="zh-Hans">蓝牙</span><span lang="en">Bluetooth</span></dt><dd><span lang="zh-Hans">3 kHz 音圈分时隙调度，短促点击不丢帧</span><span lang="en">3 kHz coil composer; short clicks never lose a frame</span></dd></div>
-        <div><dt>USB</dt><dd><span lang="zh-Hans">4 声道独立助手，不会抢占你的 AirPods</span><span lang="en">Standalone 4-channel helper that never hijacks your AirPods</span></dd></div>
-      </dl>
+      <ul class="perks">
+        <li><span lang="zh-Hans">25 个输入都能改</span><span lang="en">All 25 inputs remappable</span></li>
+        <li><span lang="zh-Hans">每个 App 一套键位</span><span lang="en">A layout for every app</span></li>
+        <li><span lang="zh-Hans">进游戏可自动让位</span><span lang="en">Can step aside for games</span></li>
+        <li><span lang="zh-Hans">不抢你的 AirPods</span><span lang="en">Leaves your AirPods alone</span></li>
+      </ul>
     </article>
   </div>
 </section>
 
 <section class="sec wrap" id="interface">
-  <div class="sec-head">
-    <h2><span lang="zh-Hans">真机运行的样子</span><span lang="en">Running on real hardware</span></h2>
-    <p><span lang="zh-Hans">本机截图，蓝牙 7.5 ms 链路在线。按键、摇杆和灯条实时映射到屏幕上的手柄。</span><span lang="en">An actual screenshot with the 7.5 ms Bluetooth link active. Buttons, sticks and lightbar mirror onto the on-screen controller in real time.</span></p>
-  </div>
+  <div class="sec-head"><h2><span lang="zh-Hans">它长这样。</span><span lang="en">Here it is.</span></h2></div>
   <div class="shot"><img src="media/preview-overview.png" width="1600" height="1147" loading="lazy" decoding="async" data-alt="DS Control RS 总览页实机截图，显示蓝牙 7.5 ms 链路与 DualSense 实时状态|DS Control RS overview screenshot showing the 7.5 ms Bluetooth link and live DualSense state"></div>
-  <dl class="views">
-    <div><dt><span lang="zh-Hans">总览</span><span lang="en">Overview</span></dt><dd><span lang="zh-Hans">链路、电量与手柄实时状态</span><span lang="en">Link, battery and live controller state</span></dd></div>
-    <div><dt><span lang="zh-Hans">键位与配置</span><span lang="en">Bindings</span></dt><dd><span lang="zh-Hans">单击、长按、双击、组合键，按 App 切换</span><span lang="en">Tap, hold, double-tap and chords, per app</span></dd></div>
-    <div><dt><span lang="zh-Hans">手感与灯光</span><span lang="en">Feel &amp; Light</span></dt><dd><span lang="zh-Hans">扳机阻力、震动与灯条颜色</span><span lang="en">Trigger force, haptics and lightbar color</span></dd></div>
-    <div><dt><span lang="zh-Hans">音频与麦克风</span><span lang="en">Audio &amp; Mic</span></dt><dd><span lang="zh-Hans">虚拟麦、扬声器与开麦策略</span><span lang="en">Virtual mic, speaker and mic policy</span></dd></div>
-    <div><dt><span lang="zh-Hans">通用设置</span><span lang="en">Settings</span></dt><dd><span lang="zh-Hans">权限、语言与启动项</span><span lang="en">Permissions, language and startup</span></dd></div>
-  </dl>
-  <div class="files">
-    <p><code>preferences.json</code><span lang="zh-Hans">应用偏好：语言、开麦策略、灯光</span><span lang="en">App preferences: language, mic policy, lighting</span></p>
-    <p><code>profiles.json</code><span lang="zh-Hans">手柄配置：键位、扳机、每个 App 的覆盖</span><span lang="en">Controller profiles: bindings, triggers, per-app overrides</span></p>
-  </div>
-</section>
 
-<section class="sec wrap" id="layout">
-  <div class="sec-head">
-    <h2><span lang="zh-Hans">装好就顺手的默认键位</span><span lang="en">A default layout that just fits</span></h2>
-    <p><span lang="zh-Hans">25 个输入都能重新映射，没有黑名单。切进游戏时可自动直通，把手柄完整交还给游戏。</span><span lang="en">All 25 inputs can be remapped, with no blacklist. Game Passthrough can hand the whole controller back when you switch to a game.</span></p>
-  </div>
-  <button type="button" class="zoom" data-zoom="media/layout-map.svg" data-aria="放大查看键位图|Enlarge the layout map"><img src="media/layout-map.svg" width="1280" height="580" loading="lazy" decoding="async" data-alt="默认键位引线图|Annotated default layout"><span class="zoom-tip"><span lang="zh-Hans">点击放大</span><span lang="en">Enlarge</span></span></button>
-  <div class="seg keys-seg" id="keys-seg" role="group" data-aria="键位分类|Binding category">
-    <button type="button" data-cat="all" aria-pressed="true"><span lang="zh-Hans">全部</span><span lang="en">All</span></button>
-    <button type="button" data-cat="ptr" aria-pressed="false"><span lang="zh-Hans">指针与滚动</span><span lang="en">Pointer</span></button>
-    <button type="button" data-cat="key" aria-pressed="false"><span lang="zh-Hans">键盘</span><span lang="en">Keyboard</span></button>
-    <button type="button" data-cat="sys" aria-pressed="false"><span lang="zh-Hans">语音与系统</span><span lang="en">Voice &amp; system</span></button>
-  </div>
-  <table class="keys" id="keys">
-    <thead><tr><th><span lang="zh-Hans">按键</span><span lang="en">Input</span></th><th><span lang="zh-Hans">手势</span><span lang="en">Gesture</span></th><th><span lang="zh-Hans">默认动作</span><span lang="en">Default action</span></th><th><span lang="zh-Hans">说明</span><span lang="en">Notes</span></th></tr></thead>
-    <tbody></tbody>
-  </table>
-</section>
-
-<section class="sec wrap" id="architecture">
-  <div class="sec-head">
-    <h2><span lang="zh-Hans">一个 Rust 引擎，两个专职助手</span><span lang="en">One Rust engine, two focused helpers</span></h2>
-    <p><span lang="zh-Hans">HID、映射和灯光都在同一个原生进程里。只有需要特殊权限或隔离的音频工作才拆出去。</span><span lang="en">HID, mapping and lighting live in one native process. Only audio work that needs privilege or isolation is split out.</span></p>
-  </div>
-  <button type="button" class="zoom" data-zoom="media/architecture.svg" data-aria="放大查看架构图|Enlarge the architecture diagram"><img src="media/architecture.svg" width="1280" height="500" loading="lazy" decoding="async" data-alt="DS Control RS 系统架构图|DS Control RS architecture diagram"><span class="zoom-tip"><span lang="zh-Hans">点击放大</span><span lang="en">Enlarge</span></span></button>
-  <div class="mods">
-    <article class="card"><h3><code>ds-core</code></h3><p><span lang="zh-Hans">纯 Rust 核心库：手柄协议、扳机、音圈、响度、灯条、映射与开麦策略。</span><span lang="en">The pure Rust core: controller protocol, triggers, haptics, loudness, lighting, mapping and mic policy.</span></p><p class="mod-note"><span lang="zh-Hans">全工程 130+ 单元测试</span><span lang="en">130+ unit tests across the workspace</span></p></article>
-    <article class="card"><h3><code>ds-audiod</code></h3><p><span lang="zh-Hans">精简的 root 助手：通过 XPC 与共享内存环连接 HAL 插件，并开启 7.5 ms 蓝牙链路。</span><span lang="en">A minimal root helper: connects the HAL plug-in over XPC and shared-memory rings, and enables the 7.5 ms Bluetooth link.</span></p><p class="mod-note"><span lang="zh-Hans">虚拟麦克风与扬声器</span><span lang="en">Virtual microphone and speaker</span></p></article>
-    <article class="card"><h3><code>ds-coils</code></h3><p><span lang="zh-Hans">独立的 USB 4 声道音圈助手。使用单独的 Bundle ID，系统不会因此抢走 AirPods。</span><span lang="en">A standalone USB 4-channel coil helper. Its separate bundle ID keeps macOS from hijacking your AirPods.</span></p><p class="mod-note"><span lang="zh-Hans">USB 双音圈触觉</span><span lang="en">Dual voice-coil haptics over USB</span></p></article>
+  <div class="more">
+    <details id="layout">
+      <summary><span lang="zh-Hans">查看全部默认键位</span><span lang="en">See the full default layout</span></summary>
+      <div class="more-in">
+        <button type="button" class="zoom" data-zoom="media/layout-map.svg" data-aria="放大查看键位图|Enlarge the layout map"><img src="media/layout-map.svg" width="1280" height="580" loading="lazy" decoding="async" data-alt="默认键位引线图|Annotated default layout"><span class="zoom-tip"><span lang="zh-Hans">点击放大</span><span lang="en">Enlarge</span></span></button>
+        <div class="seg keys-seg" id="keys-seg" role="group" data-aria="键位分类|Binding category">
+          <button type="button" data-cat="all" aria-pressed="true"><span lang="zh-Hans">全部</span><span lang="en">All</span></button>
+          <button type="button" data-cat="ptr" aria-pressed="false"><span lang="zh-Hans">指针与滚动</span><span lang="en">Pointer</span></button>
+          <button type="button" data-cat="key" aria-pressed="false"><span lang="zh-Hans">键盘</span><span lang="en">Keyboard</span></button>
+          <button type="button" data-cat="sys" aria-pressed="false"><span lang="zh-Hans">语音与系统</span><span lang="en">Voice &amp; system</span></button>
+        </div>
+        <table class="keys" id="keys">
+          <thead><tr><th><span lang="zh-Hans">按键</span><span lang="en">Input</span></th><th><span lang="zh-Hans">手势</span><span lang="en">Gesture</span></th><th><span lang="zh-Hans">默认动作</span><span lang="en">Default action</span></th><th><span lang="zh-Hans">说明</span><span lang="en">Notes</span></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </details>
+    <details id="architecture">
+      <summary><span lang="zh-Hans">给想拆开看的人</span><span lang="en">For those who open things up</span></summary>
+      <div class="more-in">
+        <dl class="stats">
+          <div><dt><span lang="zh-Hans">蓝牙链路间隔</span><span lang="en">Bluetooth link</span></dt><dd>7.5 <small>ms</small></dd></div>
+          <div><dt><span lang="zh-Hans">稳态 CPU</span><span lang="en">Steady CPU</span></dt><dd>~2–3<small>%</small></dd></div>
+          <div><dt><span lang="zh-Hans">内存</span><span lang="en">Memory</span></dt><dd>~70 <small>MB</small></dd></div>
+          <div><dt><span lang="zh-Hans">单元测试</span><span lang="en">Unit tests</span></dt><dd>130+</dd></div>
+        </dl>
+        <button type="button" class="zoom" data-zoom="media/architecture.svg" data-aria="放大查看架构图|Enlarge the architecture diagram"><img src="media/architecture.svg" width="1280" height="500" loading="lazy" decoding="async" data-alt="DS Control RS 系统架构图|DS Control RS architecture diagram"><span class="zoom-tip"><span lang="zh-Hans">点击放大</span><span lang="en">Enlarge</span></span></button>
+        <dl class="mods">
+          <div><dt><code>ds-core</code></dt><dd><span lang="zh-Hans">纯 Rust 核心：手柄协议、扳机、音圈、灯条、映射与开麦策略。</span><span lang="en">The pure Rust core: protocol, triggers, haptics, lighting, mapping and mic policy.</span></dd></div>
+          <div><dt><code>ds-audiod</code></dt><dd><span lang="zh-Hans">精简的 root 助手：虚拟麦克风与扬声器，并开启 7.5&nbsp;ms 蓝牙链路。</span><span lang="en">A minimal root helper: virtual mic and speaker, plus the 7.5&nbsp;ms Bluetooth link.</span></dd></div>
+          <div><dt><code>ds-coils</code></dt><dd><span lang="zh-Hans">独立的 USB 4 声道音圈助手。单独的 Bundle ID，系统不会抢走 AirPods。</span><span lang="en">A standalone USB 4-channel coil helper. Its own bundle ID keeps macOS off your AirPods.</span></dd></div>
+        </dl>
+        <div class="policy">
+          <h3><span lang="zh-Hans">谁能打开麦克风</span><span lang="en">Who can open the mic</span></h3>
+          <div class="seg" id="policy" role="group" data-aria="开麦策略|Microphone policy">
+            <button type="button" aria-pressed="true"><span lang="zh-Hans">绑定 + 智能放行</span><span lang="en">Binding &amp; Smart</span></button>
+            <button type="button" aria-pressed="false"><span lang="zh-Hans">完全直通</span><span lang="en">Follow HAL</span></button>
+            <button type="button" aria-pressed="false"><span lang="zh-Hans">纯手动</span><span lang="en">Manual</span></button>
+          </div>
+          <div class="stack" id="policy-text">
+            <p class="on"><span lang="zh-Hans">按键绑定可以开麦，你允许的录音 App 也会放行。系统设置、控制中心这类后台进程不会误开麦。</span><span lang="en">Key bindings open the mic, and so do recording apps you allow. Background processes such as System Settings and ControlCenter are ignored.</span></p>
+            <p><span lang="zh-Hans">有 App 使用这支虚拟麦克风就开麦，不做筛选。</span><span lang="en">The mic opens whenever any app uses the virtual microphone, with no filtering.</span></p>
+            <p><span lang="zh-Hans">只听你的手动开关，其他情况一律不开麦。</span><span lang="en">Only your manual switch opens the mic. Nothing else can.</span></p>
+          </div>
+        </div>
+        <p class="fine"><span lang="zh-Hans">网页里的声音由 <code>haptic.rs</code> 的同一组参数实时合成，没有音频文件；除开关麦提示外，都叠了一层 2.2&nbsp;kHz 短击。松开 L2 的 <code>MicClose</code> 是引擎内置波形，App 默认键位没有绑定它。</span><span lang="en">Sounds on this page are synthesized live from the same parameters as <code>haptic.rs</code>, with no audio files. All but the mic chimes carry the extra 2.2&nbsp;kHz click. <code>MicClose</code>, heard when you release L2, ships in the engine but is not bound in the app’s default layout.</span></p>
+      </div>
+    </details>
   </div>
 </section>
 
 <section class="sec wrap" id="build">
   <div class="sec-head">
-    <h2><span lang="zh-Hans">从源码构建，四步装好</span><span lang="en">Build from source in four steps</span></h2>
-    <p><span lang="zh-Hans">需要 macOS 14+（推荐 Apple Silicon）、Rust 工具链、Xcode 命令行工具和 Node.js 20+。</span><span lang="en">You need macOS 14+ (Apple Silicon recommended), a Rust toolchain, Xcode Command Line Tools and Node.js 20+.</span></p>
+    <h2><span lang="zh-Hans">从源码装好它。</span><span lang="en">Build it yourself.</span></h2>
+    <p><span lang="zh-Hans">需要 Rust、Xcode 命令行工具和 Node.js 20+。</span><span lang="en">You need Rust, Xcode Command Line Tools and Node.js 20+.</span></p>
   </div>
   <div class="build">
     <div class="term">
@@ -257,17 +236,25 @@
       <h3><span lang="zh-Hans">首次启动后</span><span lang="en">After first launch</span></h3>
       <ol>
         <li><b><span lang="zh-Hans">授予权限</span><span lang="en">Grant permissions</span></b><span><span lang="zh-Hans">在「通用设置」里打开「辅助功能」与「输入监控」。</span><span lang="en">In Settings, allow Accessibility and Input Monitoring.</span></span></li>
-        <li><b><span lang="zh-Hans">安装音频驱动</span><span lang="en">Install the audio driver</span></b><span><span lang="zh-Hans">在「音频与麦克风」里一键安装 <code>DSControlNextAudio.driver</code> 与 7.5 ms 低延迟助手。</span><span lang="en">In Audio &amp; Mic, install <code>DSControlNextAudio.driver</code> and the 7.5 ms low-latency helper.</span></span></li>
+        <li><b><span lang="zh-Hans">安装音频驱动</span><span lang="en">Install the audio driver</span></b><span><span lang="zh-Hans">在「音频与麦克风」里一键安装驱动与低延迟助手。</span><span lang="en">In Audio &amp; Mic, install the driver and the low-latency helper.</span></span></li>
       </ol>
-      <a class="btn btn-main" href="https://github.com/yudshj/ds-control-rs"><span lang="zh-Hans">觉得有用？点个 Star</span><span lang="en">Like it? Star it on GitHub</span></a>
     </div>
   </div>
 </section>
+
+<section class="bye wrap">
+  <h2><span lang="zh-Hans">手柄闲着也是闲着。</span><span lang="en">Your controller was just sitting there.</span></h2>
+  <a class="btn btn-main" href="https://github.com/yudshj/ds-control-rs"><span lang="zh-Hans">GitHub 查看源码</span><span lang="en">View source on GitHub</span></a>
+  <p class="fine">macOS 14+ · <span lang="zh-Hans">推荐 Apple Silicon</span><span lang="en">Apple Silicon recommended</span> · MIT</p>
+</section>
 </main>
 
-<footer class="wrap foot">
-  <p>DS Control RS <b>·</b> <a href="https://github.com/yudshj/ds-control-rs/blob/main/LICENSE">MIT License</a> <b>·</b> <a href="https://github.com/yudshj/ds-control-rs/blob/main/THIRD_PARTY_NOTICES.md"><span lang="zh-Hans">第三方声明</span><span lang="en">Third-party notices</span></a> <b>·</b> <a href="https://github.com/yudshj/ds-control-rs/issues"><span lang="zh-Hans">反馈问题</span><span lang="en">Report an issue</span></a></p>
-  <p><span lang="zh-Hans">独立开源项目，与 Sony 无关联。DualSense 与 PlayStation 是 Sony Interactive Entertainment 的商标。</span><span lang="en">An independent open-source project, not affiliated with Sony. DualSense and PlayStation are trademarks of Sony Interactive Entertainment.</span></p>
+<footer>
+  <div class="wrap foot">
+    <p><a href="https://github.com/yudshj/ds-control-rs/blob/main/LICENSE">MIT License</a><a href="https://github.com/yudshj/ds-control-rs/blob/main/THIRD_PARTY_NOTICES.md"><span lang="zh-Hans">第三方声明</span><span lang="en">Third-party notices</span></a><a href="https://github.com/yudshj/ds-control-rs/issues"><span lang="zh-Hans">反馈问题</span><span lang="en">Report an issue</span></a></p>
+    <p><span lang="zh-Hans">独立开源项目，与 Sony 无关联。DualSense 与 PlayStation 是 Sony Interactive Entertainment 的商标。</span><span lang="en">An independent open-source project, not affiliated with Sony. DualSense and PlayStation are trademarks of Sony Interactive Entertainment.</span></p>
+  </div>
+  <div class="wordmark" aria-hidden="true">DS Control RS</div>
 </footer>
 
 <dialog id="lightbox" data-aria="图片预览|Image preview"><button type="button" class="lb-close" data-aria="关闭|Close">✕</button><div class="lb-scroll"><img alt=""></div></dialog>

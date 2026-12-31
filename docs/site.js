@@ -43,35 +43,161 @@
   menu.addEventListener('click', () => setMenu(!nav.classList.contains('open')))
   nav.addEventListener('click', () => setMenu(false))
   addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false) })
+  const header = $('#header')
+  const stick = () => header.classList.toggle('stuck', scrollY > 8)
+  addEventListener('scroll', stick, { passive: true })
+  stick()
 
-  /* ---------------------------------------------------------------- haptic waveforms
-   * Same grains as crates/ds-core/src/haptic.rs (noise transient left out):
-   * [freq, end freq, duration, attack, decay, amplitude, delay] in Hz and seconds. */
+  /* ---------------------------------------------------------------- haptic synthesis
+   * A port of synthesize_cue() in crates/ds-core/src/haptic.rs: same grains, same mulberry32
+   * noise, same soft clip. The drawings and the sounds both come from render(); there are no
+   * audio files. Grain: [freq, end freq, duration, attack, decay, amp, pan, noise, delay].
+   * `id` is the HapticCue discriminant (it seeds the noise). `air` is NOT in the engine: it is
+   * a 2.2 kHz click for speakers that cannot reproduce a 9 ms pulse at 170 Hz. */
   const CUES = {
-    tap: { g: [[190, 150, 0.07, 0.0015, 0.018, 0.82, 0], [250, 210, 0.035, 0.001, 0.009, 0.35, 0.04]], label: '190 → 150 Hz' },
-    tick: { g: [[170, 170, 0.009, 0.0004, 0.004, 0.85, 0]], label: '170 Hz · 9 ms' },
-    mic: { g: [[280, 360, 0.085, 0.002, 0.028, 0.65, 0], [440, 620, 0.1, 0.002, 0.032, 0.72, 0.05]], label: '280 → 620 Hz' },
-    profile: { g: [[310, 250, 0.05, 0.001, 0.012, 0.72, 0], [390, 330, 0.055, 0.001, 0.013, 0.82, 0.05]], label: '310 / 390 Hz' },
+    tap: { id: 0, air: 0.35, g: [[190, 150, 0.07, 0.0015, 0.018, 0.82, 0, 0.3, 0], [250, 210, 0.035, 0.001, 0.009, 0.35, 0, 0.1, 0.04]] },
+    tick: { id: 1, air: 0.62, g: [[170, 170, 0.009, 0.0004, 0.004, 0.85, 0, 0, 0]] },
+    mic: { id: 2, air: 0, g: [[280, 360, 0.085, 0.002, 0.028, 0.65, -0.15, 0, 0], [440, 620, 0.1, 0.002, 0.032, 0.72, 0.15, 0, 0.05]] },
+    micoff: { id: 3, air: 0, g: [[520, 390, 0.08, 0.002, 0.026, 0.65, 0.15, 0, 0], [330, 230, 0.1, 0.002, 0.032, 0.72, -0.15, 0, 0.05]] },
+    profile: { id: 4, air: 0.35, g: [[310, 250, 0.05, 0.001, 0.012, 0.72, 0, 0.18, 0], [390, 330, 0.055, 0.001, 0.013, 0.82, 0.1, 0.18, 0.05]] },
+    wall: { id: 5, air: 0.5, g: [[150, 95, 0.11, 0.001, 0.028, 0.88, 0, 0.35, 0], [360, 260, 0.045, 0.0008, 0.009, 0.48, 0, 0.3, 0.001]] },
+  }
+  const TAU = 2 * Math.PI
+  function mulberry32(seed) {
+    return () => {
+      seed = (seed + 0x6D2B79F5) | 0
+      let x = Math.imul(seed ^ (seed >>> 15), seed | 1)
+      x ^= x + Math.imul(x ^ (x >>> 7), x | 61)
+      return ((x ^ (x >>> 14)) >>> 0) / 4294967296
+    }
+  }
+  const peakOf = (...chans) => chans.reduce((m, c) => c.reduce((a, v) => Math.max(a, Math.abs(v)), m), 1e-9)
+  /** Stereo PCM exactly as the coils get it; pass `air` for the loudspeaker layer. */
+  function render(name, sr, air = 0) {
+    const { id, g } = CUES[name]
+    const n = Math.ceil(Math.max(...g.map((x) => x[8] + x[2])) * sr)
+    const L = new Float64Array(n)
+    const R = new Float64Array(n)
+    const rnd = mulberry32(0x12345678 ^ Math.imul(id, 0x9E3779B9))
+    for (const [f0, f1, dur, atk, dec, amp, pan, noise, delay] of g) {
+      const at = Math.round(delay * sr)
+      const len = Math.round(dur * sr)
+      const a = (pan + 1) * Math.PI / 4
+      const k = 1 / (dec * sr)
+      const lpK = 1 - Math.exp(-TAU * Math.max(f0 * 3, 200) / sr)
+      let phase = 0
+      let lp = 0
+      for (let i = 0; i < len && at + i < n; i++) {
+        phase += TAU * f0 * Math.pow(f1 / f0, i / len) / sr
+        let v = Math.sin(phase)
+        if (noise) {
+          lp += (rnd() * 2 - 1 - lp) * lpK
+          v = v * (1 - noise) + lp * Math.exp(-3 * i * k) * noise * 2
+        }
+        v *= Math.min(1, i / (atk * sr)) * Math.exp(-i * k) * Math.min(1, (len - i) / (0.002 * sr)) * amp
+        L[at + i] += v * Math.cos(a)
+        R[at + i] += v * Math.sin(a)
+      }
+    }
+    const norm = 1.15 / peakOf(L, R)
+    for (const c of [L, R]) for (let i = 0; i < n; i++) c[i] = Math.tanh(c[i] * norm)
+    if (!air) return [L, R]
+    for (const c of [L, R]) {
+      for (let i = 0; i < n; i++) {
+        const x = i / sr
+        c[i] = 0.75 * c[i] + (x < 0.009 ? air * Math.sin(TAU * 2200 * x) * Math.exp(-x / 0.0018) * Math.min(1, (0.009 - x) / 0.002) : 0)
+      }
+    }
+    const top = peakOf(L, R)
+    for (const c of [L, R]) for (let i = 0; i < n; i++) c[i] /= top
+    return [L, R]
   }
   function cuePath(cue, w, h) {
-    const grains = CUES[cue].g
-    const dur = Math.max(...grains.map((g) => g[2] + g[6]))
+    const v = render(cue, 48000)[0]
+    const top = peakOf(v)
     const N = 420
-    const v = []
-    for (let i = 0; i <= N; i++) {
-      const time = (i / N) * dur
-      let s = 0
-      for (const [f, f2, d, a, dec, amp, delay] of grains) {
-        const x = time - delay
-        if (x < 0 || x > d) continue
-        const phase = 2 * Math.PI * (f * x + ((f2 - f) * x * x) / (2 * d))
-        s += Math.sin(phase) * Math.min(1, x / a) * Math.exp(-x / dec) * Math.min(1, (d - x) / 0.002) * amp
-      }
-      v.push(s)
-    }
-    const peak = Math.max(...v.map(Math.abs))
-    return v.map((s, i) => `${i ? 'L' : 'M'}${((i / N) * w).toFixed(1)} ${(h / 2 - (s / peak) * h * 0.46).toFixed(1)}`).join('')
+    let d = ''
+    for (let i = 0; i <= N; i++) d += `${i ? 'L' : 'M'}${((i / N) * w).toFixed(1)} ${(h / 2 - (v[Math.round((i / N) * (v.length - 1))] / top) * h * 0.46).toFixed(1)}`
+    return d
   }
+
+  /* Only presses, drags and keys make sound. Hover, the idle tour and page load never do. */
+  const snd = $('#snd')
+  const sound = (() => {
+    const AC = window.AudioContext || window.webkitAudioContext
+    const buffers = {}
+    const last = {}
+    let on = true
+    let ctx
+    let out
+    try { on = localStorage.getItem('ds-sound') !== 'off' } catch { /* private mode */ }
+    /** Must run inside a user gesture (autoplay policy); harmless to call again. */
+    function unlock() {
+      if (!on || !AC) return
+      if (!ctx) {
+        ctx = new AC({ latencyHint: 'interactive' })
+        out = ctx.createGain()
+        out.gain.value = 0.3
+        out.connect(ctx.destination)
+        ctx.onstatechange = () => hint()
+      }
+      if (ctx.state !== 'running') ctx.resume().catch(() => { /* no gesture yet */ })
+    }
+    async function play(name, { delay = 0, pan = 0 } = {}) {
+      if (!on || !name) return
+      unlock()
+      if (!ctx) return
+      if (ctx.state !== 'running') {
+        /* Drop anything the browser held back for longer than 150 ms: late feedback is worse than none. */
+        const asked = performance.now()
+        await ctx.resume().catch(() => {})
+        if (!on || ctx.state !== 'running' || performance.now() - asked > 150) return
+      }
+      const at = ctx.currentTime + delay
+      if (Math.abs(at - (last[name] ?? -1)) < 0.045) return
+      last[name] = at
+      if (!buffers[name]) {
+        const pcm = render(name, ctx.sampleRate, CUES[name].air)
+        const b = buffers[name] = ctx.createBuffer(2, pcm[0].length, ctx.sampleRate)
+        pcm.forEach((c, i) => b.copyToChannel(Float32Array.from(c), i))
+      }
+      const src = ctx.createBufferSource()
+      src.buffer = buffers[name]
+      src.playbackRate.value = 1 + (Math.random() - 0.5) * 0.04
+      let tail = src
+      if (ctx.createStereoPanner) {
+        const p = ctx.createStereoPanner()
+        p.pan.value = pan
+        tail = src.connect(p)
+      }
+      tail.connect(out)
+      src.start(at)
+      snd.classList.remove('hit')
+      snd.getBoundingClientRect()
+      snd.classList.add('hit')
+    }
+    return {
+      play,
+      unlock,
+      get on() { return on },
+      get waiting() { return on && ctx?.state !== 'running' },
+      set on(v) {
+        on = v
+        try { localStorage.setItem('ds-sound', v ? 'on' : 'off') } catch { /* private mode */ }
+        if (!v) ctx?.suspend()
+      },
+    }
+  })()
+  const drawSound = () => snd.setAttribute('aria-checked', String(sound.on))
+  snd.addEventListener('click', () => {
+    sound.on = !sound.on
+    drawSound()
+    hint()
+    sound.play('tap')
+  })
+  drawSound()
+  /* On touch screens pointerdown is not a user activation; pointerup is. */
+  for (const ev of ['pointerup', 'keydown']) document.addEventListener(ev, () => sound.unlock())
 
   /* ---------------------------------------------------------------- trigger effects
    * Defaults and byte packing follow crates/ds-core/src/triggers.rs. */
@@ -151,36 +277,39 @@
   const AMBER = '#ffb454'
   const VIOLET = '#a995ff'
 
-  /* key: cap label, colour, ring centre, gesture, title, description, waveform, caption */
-  const NO_CUE = ['默认无震动', 'No haptic by default']
+  /* cap label, colour, ring centre, pill text, full description (for aria-label), sound,
+   * p: text on press, l: text on long press, w: waveform, force: trigger curve instead */
   const KEYS = {
-    l2: { cap: 'L2', c: ICE, at: [151, 36], g: ['按住 · 行程 ≥ 0.35', 'Hold · travel ≥ 0.35'], h: ['按住 Fn，同时开麦', 'Hold Fn and open the mic'], d: ['灯条随 300–3400 Hz 人声律动，松手即停。', 'The lightbar follows your voice from 300 to 3400 Hz.'], force: 'linear', cue: ['轻柔线性阻尼', 'Light linear damping'] },
-    r2: { cap: 'R2', c: AMBER, at: [489, 36], g: ['扣穿 · 行程 ≥ 0.90', 'Full pull · travel ≥ 0.90'], h: ['回车发送', 'Return, to send'], d: ['先顶到一堵墙，扣穿才发送，不怕误触。', 'You hit a wall first, so nothing sends by accident.'], force: 'weapon', cue: ['二段段落墙', 'Two-stage wall'] },
-    l1: { cap: 'L1 + R1', c: VIOLET, also: 'r1', at: [151, 70], g: ['组合键', 'Chord'], h: ['⌘ + Tab 应用切换器', '⌘ + Tab app switcher'], d: ['按住 L1 点 R1 选择，松开 L1 确认，○ 取消。', 'Hold L1, tap R1 to step, release to confirm, ○ to cancel.'], w: 'tick' },
-    r1: { cap: 'R1', c: VIOLET, at: [489, 70], g: ['短按', 'Tap'], h: ['Esc', 'Escape'], d: ['单独按是 Esc，配合 L1 就切换应用。', 'Escape on its own, app switching with L1.'], w: 'tap' },
-    cross: { cap: '✕', c: ICE, at: [507, 222], g: ['按住', 'Hold'], h: ['鼠标左键', 'Left mouse button'], d: ['按下即触发，单击、双击、拖拽都零延迟。', 'Click, double-click and drag with zero delay.'], w: 'tap' },
-    circle: { cap: '○', c: ICE, at: [544, 185], g: ['短按', 'Tap'], h: ['鼠标右键', 'Right click'], d: ['在应用切换器里则是取消。', 'Cancels when the app switcher is open.'], w: 'tap' },
-    square: { cap: '□', c: ICE, at: [470, 185], g: ['短按', 'Tap'], h: ['退格 Backspace', 'Backspace'], d: ['说错了，拇指一点就删。', 'Fix a slip without leaving the pad.'], w: 'tap' },
-    triangle: { cap: '△', c: ICE, at: [507, 148], g: ['短按', 'Tap'], h: ['空格 Space', 'Space'], d: ['播放暂停、快速查看，都是它。', 'Play, pause or Quick Look.'], w: 'tap' },
-    dpad: { cap: ['十字键', 'D-pad'], c: ICE, at: [133, 185], g: ['短按', 'Tap'], h: ['方向键', 'Arrow keys'], d: ['上下左右，与键盘一致。', 'Up, down, left and right, as on a keyboard.'], cue: NO_CUE },
-    ls: { cap: ['左摇杆', 'Left stick'], c: ICE, at: [223, 268], g: ['推动', 'Move'], h: ['移动指针', 'Move the pointer'], d: ['径向死区加幂次曲线，轻推精准，推满飞快。', 'Radial deadzone plus a power curve: precise, then fast.'], cue: NO_CUE },
-    rs: { cap: ['右摇杆', 'Right stick'], c: AMBER, at: [417, 268], g: ['推动', 'Move'], h: ['自然滚动，带刻度', 'Natural scroll with detents'], d: ['每滚 120 px，手心里敲一下。', 'One click in your palms every 120 px.'], w: 'tick' },
-    touchpad: { cap: ['触控板', 'Touchpad'], c: ICE, at: [320, 142], g: ['滑动 / 按下', 'Glide / press'], h: ['移动光标，左右键点击', 'Glide to move, press to click'], d: ['按左半边是左键，按右半边是右键。', 'Left half clicks left, right half clicks right.'], w: 'tap' },
-    mute: { cap: ['静音键', 'Mute'], c: AMBER, at: [320, 296], g: ['短按', 'Tap'], h: ['开关麦克风', 'Toggle the microphone'], d: ['手柄上的静音灯同步亮灭。', 'The mute light on the controller stays in sync.'], w: 'mic' },
-    ps: { cap: 'PS', c: ICE, at: [320, 262], g: ['长按', 'Hold'], h: ['暂停或恢复桌面控制', 'Pause or resume desktop control'], d: ['暂停后这个键依然有效，随时能恢复。', 'It keeps working while paused, so you can always resume.'], w: 'profile' },
+    l2: { cap: 'L2', c: ICE, at: [151, 36], h: ['按住说话', 'Hold to talk'], d: ['按住 Fn，同时开麦', 'Hold Fn and open the mic'], p: ['正在听你说', 'Listening'], s: 'mic', force: 'linear' },
+    r2: { cap: 'R2', c: AMBER, at: [489, 36], h: ['扣下发送', 'Pull to send'], d: ['扣穿段落墙，回车发送', 'Pull through the wall to press Return'], p: ['过墙，已发送', 'Through. Sent.'], s: 'wall', force: 'weapon' },
+    l1: { cap: 'L1 + R1', c: VIOLET, also: 'r1', at: [151, 70], h: ['切换应用', 'Switch apps'], d: ['⌘ + Tab 应用切换器', '⌘ + Tab app switcher'], p: ['⌘ + Tab', '⌘ + Tab'], s: 'tick', w: 'tick' },
+    r1: { cap: 'R1', c: VIOLET, at: [489, 70], h: ['Esc', 'Escape'], s: 'tap', w: 'tap' },
+    cross: { cap: '✕', c: ICE, at: [507, 222], h: ['鼠标左键', 'Left click'], l: ['按住了，可以拖', 'Held. Drag away.'], s: 'tap', w: 'tap' },
+    circle: { cap: '○', c: ICE, at: [544, 185], h: ['鼠标右键', 'Right click'], s: 'tap', w: 'tap' },
+    square: { cap: '□', c: ICE, at: [470, 185], h: ['退格', 'Backspace'], s: 'tap', w: 'tap' },
+    triangle: { cap: '△', c: ICE, at: [507, 148], h: ['空格', 'Space'], s: 'tap', w: 'tap' },
+    dpad: { cap: ['十字键', 'D-pad'], c: ICE, at: [133, 185], h: ['方向键', 'Arrow keys'] },
+    ls: { cap: ['左摇杆', 'Left stick'], c: ICE, at: [223, 268], h: ['移动指针', 'Move the pointer'] },
+    rs: { cap: ['右摇杆', 'Right stick'], c: AMBER, at: [417, 268], h: ['滚动，带刻度', 'Scroll in clicks'], d: ['自然滚动，每 120 px 一次刻度', 'Natural scrolling, one click every 120 px'], s: 'tick', w: 'tick' },
+    touchpad: { cap: ['触控板', 'Touchpad'], c: ICE, at: [320, 142], h: ['滑动移光标', 'Glide and click'], d: ['滑动移动光标，左右半边分别是左右键', 'Glide to move; the halves click left and right'], s: 'tap', w: 'tap' },
+    mute: { cap: ['静音键', 'Mute'], c: AMBER, at: [320, 296], h: ['开关麦克风', 'Toggle the mic'], s: 'mic', w: 'mic' },
+    ps: { cap: 'PS', c: ICE, at: [320, 262], h: ['长按，暂停控制', 'Hold to pause'], d: ['长按暂停或恢复桌面控制', 'Hold to pause or resume desktop control'], l: ['桌面控制已暂停', 'Control paused'], s: 'profile', w: 'profile' },
   }
+  const INVITE = ['按一下，真的会响', 'Press me. I click.']
+  const TAIL = ['尾音 400 ms', '400 ms tail']
 
   const stage = $('#stage')
+  const hero = $('.hero')
   const key = (id, shape, mark = '', hit = '') =>
     `<g class="key" data-key="${id}" style="--k:${KEYS[id].c}" tabindex="0" role="button">${hit}<g class="f" stroke-width="1.2">${shape}</g><g class="o glowable" stroke-width="1.2">${shape}</g><g class="m">${mark}</g></g>`
   const trigger = (id) => {
     const r = id === 'r2'
     return `<g class="key" data-key="${id}" style="--k:${KEYS[id].c}" tabindex="0" role="button"><g ${r ? FLIP : ''}>
-      <path d="${L2}" fill="url(#p-shoulder)" stroke="rgb(255 255 255 / .18)" stroke-width="1.3"/>
+      <path class="rim" d="${L2}" fill="url(#p-shoulder)" stroke="rgb(255 255 255 / .18)" stroke-width="1.3"/>
       <g clip-path="url(#p-l2)"><rect class="trig-fill" x="100" y="7" width="100" height="61" fill="var(--k)" style="transform:translateY(61px)"/></g></g>
       <text class="m" x="${r ? 489 : 151}" y="34" text-anchor="middle" font-size="13" font-weight="600">${id.toUpperCase()}</text></g>`
   }
-  const stick = (id, cx) => `<g class="key" data-key="${id}" style="--k:${KEYS[id].c}" tabindex="0" role="button">
+  const thumb = (id, cx) => `<g class="key" data-key="${id}" style="--k:${KEYS[id].c}" tabindex="0" role="button">
       <circle cx="${cx}" cy="268" r="44" fill="#090b0f" stroke="rgb(255 255 255 / .13)" stroke-width="1.2"/>
       <g class="knob-g"><circle cx="${cx}" cy="268" r="33" fill="url(#p-stick)" stroke="rgb(255 255 255 / .22)" stroke-width="1.4"/>
       <circle class="o glowable" cx="${cx}" cy="268" r="33" style="fill:none;stroke:var(--k)" stroke-width="2.6"/>
@@ -222,7 +351,7 @@
     <g fill="url(#p-btn)" stroke="rgb(255 255 255 / .17)" stroke-width="1.2"><rect x="-6" y="-14" width="12" height="28" rx="6" transform="translate(181 112) rotate(-14)"/><rect x="-6" y="-14" width="12" height="28" rx="6" transform="translate(459 112) rotate(14)"/></g>
     ${key('dpad', arms, marks, '<circle cx="133" cy="185" r="50" fill="transparent"/>')}
     ${face('triangle', 0, -1)}${face('circle', 1, 0)}${face('cross', 0, 1)}${face('square', -1, 0)}
-    ${stick('ls', 223)}${stick('rs', 417)}
+    ${thumb('ls', 223)}${thumb('rs', 417)}
     <g pointer-events="none">${[-2, -1, 0, 1, 2].map((i) => `<rect x="${CX + i * 13 - 3.5}" y="213" width="7" height="3" rx="1.5" fill="${i ? 'rgb(255 255 255 / .13)' : '#f2f4f7'}"/>`).join('')}</g>
     ${key('ps', '<circle cx="320" cy="262" r="16"/>', '<text x="320" y="266.500" text-anchor="middle" font-size="12" font-weight="700">PS</text>')}
     ${key('mute', '<rect x="301" y="289" width="38" height="15" rx="7.5"/>', '<rect x="310" y="295" width="20" height="3" rx="1.500" opacity=".5"/>', '<rect x="290" y="281" width="60" height="32" rx="12" fill="transparent"/>')}
@@ -234,32 +363,71 @@
   const setTravel = (id, v) => {
     fills[id].style.transform = `translateY(${61 * (1 - clamp(v))}px)`
     $('.m', groups[id]).style.cssText = v > 0.5 ? 'fill:#06121e' : 'fill:#b9c0cc'
+    if (id === current) {
+      dot.style.cx = `${clamp(v) * 150}px`
+      dot.style.cy = `${52 - (force(KEYS[id].force, clamp(v)) / 8) * 46}px`
+    }
   }
   const setKnob = (id, x, y) => { knobs[id].style.transform = `translate(${x * 13}px, ${y * 13}px)` }
 
+  /* ---- the island: a pill above the triggers that says what your finger is doing */
+  const island = $('#readout')
+  const title = $('#ro-title')
+  const line = $('#ro-line')
+  const dot = $('#ro-dot')
   let current = 'l2'
+  let note = INVITE
+  let listening = false
   let gamepadOn = false
+  let resize = null
   function paint() {
     const k = KEYS[current]
+    hero.style.setProperty('--light', k.c)
+    const text = t(note ?? k.h)
     const cap = Array.isArray(k.cap) ? t(k.cap) : k.cap
-    stage.style.setProperty('--light', k.c)
-    $('#ro-key').textContent = cap
-    $('#ro-gesture').textContent = t(k.g)
-    $('#ro-title').textContent = t(k.h)
-    $('#ro-desc').textContent = t(k.d)
-    const line = $('#ro-line')
-    line.setAttribute('d', k.force ? forcePath(k.force, 150, 46, 52) : k.w ? cuePath(k.w, 150, 52) : 'M0 26H150')
-    $('.ro-wave .base').setAttribute('d', k.force ? 'M0 52H150' : 'M0 26H150')
-    $('#ro-cue').textContent = k.cue ? t(k.cue) : CUES[k.w].label
+    if (title.textContent !== text || $('#ro-key').textContent !== cap) {
+      const width = () => parseFloat(getComputedStyle(island).width) // sub-pixel, unscaled
+      const from = width()
+      resize?.cancel()
+      $('#ro-key').textContent = cap
+      title.textContent = text
+      const to = width()
+      if (!calm && from && island.animate) {
+        resize = island.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: 360, easing: 'cubic-bezier(.34, 1.4, .64, 1)' })
+        title.animate([{ opacity: 0, filter: 'blur(4px)' }, { opacity: 1, filter: 'none' }], { duration: 240, easing: 'ease-out' })
+      }
+    }
+    dot.style.opacity = k.force && !listening ? 1 : 0
+    $('.island .base').setAttribute('d', k.force && !listening ? 'M0 52H150' : 'M0 28H150')
+    if (!listening) line.setAttribute('d', k.force ? forcePath(k.force, 150, 46, 52) : k.w ? cuePath(k.w, 150, 56) : 'M0 28H150')
   }
-  function select(id) {
+  const say = (pair) => { note = pair; paint() }
+  /* While L2 is down the pill draws a (simulated) voice instead of the trigger curve. */
+  function voiceLine(now) {
+    if (!listening) return
+    const s = now / 1000
+    const loud = 0.35 + 0.65 * Math.abs(Math.sin(s * 5.6) * 0.6 + Math.sin(s * 3.1 + 1) * 0.4)
+    let d = ''
+    for (let x = 0; x <= 150; x += 3) d += `${x ? 'L' : 'M'}${x} ${(28 + Math.sin(x * 0.27 - s * 15) * Math.cos(x * 0.09 + s * 6) * Math.sin((x / 150) * Math.PI) * loud * 27).toFixed(1)}`
+    line.setAttribute('d', d)
+    if (!calm) requestAnimationFrame(voiceLine)
+  }
+  function listen(on) {
+    if (listening === on) return
+    listening = on
+    if (on) requestAnimationFrame(voiceLine)
+  }
+
+  /** Highlight a control. `depth` is how far it is drawn pressed: a hover rests, a press bottoms out. */
+  function select(id, depth = 1) {
     current = id
+    note = null
     for (const [k, g] of Object.entries(groups)) g.classList.toggle('on', k === id || k === KEYS[id].also)
     if (!gamepadOn) {
-      setTravel('l2', id === 'l2' ? 1 : 0)
-      setTravel('r2', id === 'r2' ? 1 : 0)
-      setKnob('ls', id === 'ls' ? 0.7 : 0, id === 'ls' ? -0.6 : 0)
-      setKnob('rs', 0, id === 'rs' ? 0.9 : 0)
+      setTravel('l2', id === 'l2' ? depth : 0)
+      setTravel('r2', id === 'r2' ? depth : 0)
+      setKnob('ls', id === 'ls' ? 0.7 * depth : 0, id === 'ls' ? -0.6 * depth : 0)
+      setKnob('rs', 0, id === 'rs' ? 0.9 * depth : 0)
     }
     paint()
   }
@@ -272,9 +440,54 @@
     ring.getBoundingClientRect()
     ring.classList.add('go')
   }
+  const panOf = (id) => (KEYS[id].at[0] - CX) / 640
+  const down = (id, on) => {
+    for (const k of [id, KEYS[id].also]) if (k) groups[k].classList.toggle('down', on)
+    island.classList.toggle('down', on)
+  }
 
-  /* A slow tour until the visitor takes over. */
-  const TOUR = ['l2', 'r2', 'l1', 'rs', 'cross', 'touchpad', 'mute', 'ps']
+  /* Pointer and keyboard presses share one press / long press / release path. */
+  const REST = 0.3
+  let pressed = null
+  let longTimer = 0
+  let noteTimer = 0
+  function pressKey(id) {
+    if (pressed) releaseKey()
+    clearTimeout(noteTimer)
+    pressed = id
+    takeOver()
+    const k = KEYS[id]
+    if (id === 'l2') listen(true)
+    select(id)
+    if (k.p) say(k.p)
+    down(id, true)
+    ripple(id)
+    if (id === 'rs') for (const delay of [0, 0.06, 0.12]) sound.play('tick', { delay, pan: panOf(id) })
+    else sound.play(k.s, { delay: id === 'r2' ? 0.09 : id === 'l2' ? 0.03 : 0, pan: panOf(id) })
+    if (k.l) longTimer = setTimeout(() => say(k.l), 450)
+  }
+  function releaseKey() {
+    const id = pressed
+    if (!id) return
+    pressed = null
+    clearTimeout(longTimer)
+    down(id, false)
+    if (!gamepadOn) {
+      if (KEYS[id].force) setTravel(id, REST)
+      if (id === 'ls' || id === 'rs') setKnob(id, 0, 0)
+    }
+    if (id === 'l2') talkEnd()
+    else if (note) noteTimer = setTimeout(() => say(null), 900)
+  }
+  function talkEnd() {
+    listen(false)
+    say(TAIL)
+    sound.play('micoff', { pan: panOf('l2') })
+    noteTimer = setTimeout(() => say(null), 900)
+  }
+
+  /* A slow, silent tour until the visitor takes over. */
+  const TOUR = ['l2', 'r2', 'rs']
   let tour = 0
   let stageSeen = false
   const stopTour = () => { clearInterval(tour); tour = 0 }
@@ -283,77 +496,139 @@
   watch(stage, (v) => {
     stageSeen = v
     stopTour()
-    if (v && !taken) tour = setInterval(() => select(TOUR[(TOUR.indexOf(current) + 1) % TOUR.length]), 3000)
+    if (v && !taken) tour = setInterval(() => select(TOUR[(TOUR.indexOf(current) + 1) % TOUR.length]), 4500)
   })
   const keyOf = (e) => e.target.closest?.('.key')?.dataset.key
   const pad = $('#pad')
-  pad.addEventListener('pointerover', (e) => { const id = keyOf(e); if (id) { takeOver(); if (id !== current) select(id) } })
-  pad.addEventListener('pointerdown', (e) => { const id = keyOf(e); if (id) { takeOver(); select(id); ripple(id) } })
-  pad.addEventListener('focusin', (e) => { const id = keyOf(e); if (id) { takeOver(); select(id) } })
+  pad.addEventListener('pointerover', (e) => {
+    const id = keyOf(e)
+    if (!id || pressed || e.pointerType === 'touch') return
+    takeOver()
+    if (id !== current || note === INVITE) select(id, REST)
+  })
+  pad.addEventListener('pointerdown', (e) => { const id = keyOf(e); if (id && !e.button) pressKey(id) })
+  for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, releaseKey)
+  pad.addEventListener('contextmenu', (e) => { if (keyOf(e)) e.preventDefault() })
+  pad.addEventListener('focusin', (e) => { const id = keyOf(e); if (id && !pressed) { takeOver(); select(id, REST) } })
+  /* Pressing another control moves focus too: only the control that lost it lets go. */
+  pad.addEventListener('focusout', (e) => { if (keyOf(e) === pressed) releaseKey() })
   pad.addEventListener('keydown', (e) => {
     const id = keyOf(e)
-    if (id && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); ripple(id) }
+    if (id && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!e.repeat) pressKey(id) }
   })
+  pad.addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === ' ') releaseKey() })
   onLang.push(() => {
     for (const [id, g] of Object.entries(groups)) {
       const k = KEYS[id]
-      g.setAttribute('aria-label', `${Array.isArray(k.cap) ? t(k.cap) : k.cap}: ${t(k.h)}`)
+      g.setAttribute('aria-label', `${Array.isArray(k.cap) ? t(k.cap) : k.cap}: ${t(k.d ?? k.h)}`)
     }
     paint()
     hint()
   })
 
-  /* A connected controller drives the drawing through the Gamepad API. */
+  /* A connected controller drives the drawing, the pill and the sound through the Gamepad API,
+   * with the same thresholds as the app: L2 at 0.35, R2 at 0.90, a tick every 120 px. */
   const PADMAP = ['cross', 'circle', 'square', 'triangle', 'l1', 'r1', 'l2', 'r2', null, null, 'ls', 'rs', 'dpad', 'dpad', 'dpad', 'dpad', 'ps', 'touchpad']
-  const hint = () => {
+  function hint() {
     $('#pad-hint').textContent = gamepadOn
-      ? t(['已连接手柄，按键、扳机和摇杆正在驱动这张图。', 'Controller connected. Your buttons, triggers and sticks drive this drawing.'])
-      : t(['指向或点按任意按键。连着手柄？直接按，图会跟着动。', 'Hover or tap any control. Got a controller connected? Press it and watch.'])
+      ? sound.waiting
+        ? t(['手柄已连接。点一下页面，声音就会打开。', 'Controller connected. Click the page once to turn on sound.'])
+        : t(['手柄已连接。直接按，图会跟着动。', 'Controller connected. Press away; the drawing follows.'])
+      : sound.on
+        ? t(['按一下试试，有声音的。连着手柄？直接按真的那个。', 'Psst… press something. It clicks. Got a controller connected? Press the real one.'])
+        : t(['声音关着，按键照样会动。', 'Sound is off. The buttons still move.'])
   }
   let held = new Set()
-  function poll() {
+  let polling = false
+  const G = { l2: false, r2: false, pos: 0, last: 0, lastTick: 0 }
+  function poll(now) {
     const gp = [...(navigator.getGamepads?.() ?? [])].find((g) => g && g.connected && g.mapping === 'standard')
-    if (!gp) { gamepadOn = false; stage.classList.remove('live'); hint(); select(current); return }
+    if (!gp) {
+      gamepadOn = polling = G.l2 = G.r2 = false
+      for (const id of held) down(id, false)
+      held = new Set()
+      listen(false)
+      stage.classList.remove('live')
+      hint()
+      select(current, REST)
+      return
+    }
+    const dt = Math.min(50, now - G.last) / 1000
+    G.last = now
     if (stageSeen) {
-      const now = new Set()
-      gp.buttons.forEach((b, i) => { if (PADMAP[i] && (b.pressed || b.value > 0.15)) now.add(PADMAP[i]) })
+      const cur = new Set()
+      gp.buttons.forEach((b, i) => { if (PADMAP[i] && (b.pressed || b.value > 0.15)) cur.add(PADMAP[i]) })
       const [lx = 0, ly = 0, rx = 0, ry = 0] = gp.axes
-      if (Math.hypot(lx, ly) > 0.3) now.add('ls')
-      if (Math.hypot(rx, ry) > 0.3) now.add('rs')
-      for (const id of now) if (!held.has(id)) { takeOver(); select(id === 'r1' && now.has('l1') ? 'l1' : id); ripple(id) }
-      held = now
-      setTravel('l2', gp.buttons[6]?.value ?? 0)
-      setTravel('r2', gp.buttons[7]?.value ?? 0)
+      if (Math.hypot(lx, ly) > 0.3) cur.add('ls')
+      if (Math.hypot(rx, ry) > 0.3) cur.add('rs')
+      for (const id of cur) {
+        if (held.has(id)) continue
+        const chord = id === 'r1' && cur.has('l1')
+        takeOver()
+        clearTimeout(noteTimer)
+        if (!G.l2) { select(chord ? 'l1' : id); if (chord) say(KEYS.l1.p) }
+        down(id, true)
+        ripple(id)
+        /* Triggers fire at their thresholds, the stick per detent, and L1 alone is only a modifier. */
+        if (!KEYS[id].force && id !== 'rs' && id !== 'l1') sound.play(chord ? 'tick' : KEYS[id].s, { pan: panOf(id) })
+      }
+      for (const id of held) if (!cur.has(id)) { down(id, false); island.classList.toggle('down', cur.size > 0) }
+      held = cur
+      const l2 = gp.buttons[6]?.value ?? 0
+      const r2 = gp.buttons[7]?.value ?? 0
+      if (l2 >= 0.35 !== G.l2) {
+        G.l2 = !G.l2
+        clearTimeout(noteTimer)
+        if (G.l2) { listen(true); select('l2'); say(KEYS.l2.p); sound.play('mic', { pan: panOf('l2') }) } else talkEnd()
+      }
+      if (!G.r2 && r2 >= 0.9) { G.r2 = true; if (!G.l2) { select('r2'); say(KEYS.r2.p) } sound.play('wall', { pan: panOf('r2') }) }
+      if (G.r2 && r2 < 0.8) { G.r2 = false; if (note === KEYS.r2.p) say(null) }
+      const mark = Math.floor(G.pos / 120)
+      if (Math.abs(ry) > 0.12) G.pos += Math.sign(ry) * ry * ry * 1300 * dt
+      if (Math.floor(G.pos / 120) !== mark && now - G.lastTick >= 50) { G.lastTick = now; sound.play('tick', { pan: panOf('rs') }) }
+      setTravel('l2', l2)
+      setTravel('r2', r2)
       setKnob('ls', lx, ly)
       setKnob('rs', rx, ry)
     }
     requestAnimationFrame(poll)
   }
   addEventListener('gamepadconnected', () => {
-    if (gamepadOn) return
-    gamepadOn = true
+    if (polling) return
+    gamepadOn = polling = true
     stage.classList.add('live')
     hint()
-    poll()
+    requestAnimationFrame(poll)
   })
 
   /* ---------------------------------------------------------------- film */
   const film = $('#film')
   const acts = $$('#acts button')
-  const play = () => film.play?.()?.catch(() => { /* autoplay blocked: controls stay available */ })
+  const play = () => film.play?.()?.catch(() => { /* autoplay blocked: the button stays available */ })
   const markAct = () => {
     const i = acts.findLastIndex((b) => film.currentTime >= +b.dataset.t - 0.05)
     acts.forEach((b, j) => b.classList.toggle('on', j === Math.max(0, i)))
   }
   film.addEventListener('timeupdate', markAct)
   acts.forEach((b) => b.addEventListener('click', () => { film.currentTime = +b.dataset.t; play(); markAct() }))
+  const filmBtn = $('#film-btn')
+  const drawFilm = () => {
+    filmBtn.classList.toggle('paused', film.paused)
+    filmBtn.setAttribute('aria-label', film.paused ? t(['播放', 'Play']) : t(['暂停', 'Pause']))
+  }
+  const flip = () => { if (film.paused) play(); else film.pause() }
+  filmBtn.addEventListener('click', flip)
+  film.addEventListener('click', flip)
+  film.addEventListener('play', drawFilm)
+  film.addEventListener('pause', drawFilm)
+  onLang.push(drawFilm)
   $('#watch').addEventListener('click', () => { film.currentTime = 0; play() })
   $('source', film).addEventListener('error', () => {
     const img = new Image()
     img.src = 'media/demo.gif'
     img.alt = film.getAttribute('aria-label')
     film.replaceWith(img)
-    $('#acts').hidden = true
+    $('#acts').hidden = filmBtn.hidden = true
   })
   if (calm) { film.autoplay = false; film.pause() }
   markAct()
@@ -362,7 +637,7 @@
   const voice = $('#voice')
   const l2btn = $('#l2btn')
   const wave = $('#wave')
-  wave.innerHTML = '<i></i>'.repeat(20)
+  wave.innerHTML = '<i></i>'.repeat(28)
   const bars = [...wave.children]
   const V = { down: false, travel: 0, open: false, until: 0, level: 0, raf: 0, last: 0, state: 'off' }
   const MIC = { off: ['麦克风关闭', 'Mic off'], on: ['正在开麦', 'Mic open'], tail: ['尾音 400 ms', '400 ms tail'] }
@@ -375,7 +650,12 @@
     const fnDown = V.travel >= 0.35
     if (fnDown) { V.open = true; V.until = now + 400 } else if (V.open && now >= V.until) V.open = false
     const state = fnDown ? 'on' : V.open ? 'tail' : 'off'
-    if (state !== V.state) { V.state = state; micText() }
+    if (state !== V.state) {
+      if (state === 'on') sound.play('mic', { pan: -0.15 })
+      else if (V.state === 'on') sound.play('micoff', { pan: -0.15 })
+      V.state = state
+      micText()
+    }
     /* Speech-like envelope: syllables around 4 Hz over a slower phrase swell. */
     const s = now / 1000
     const syllable = Math.abs(Math.sin(s * 11.3) * 0.6 + Math.sin(s * 6.1 + 1) * 0.4)
@@ -385,7 +665,7 @@
     voice.classList.toggle('mic-on', state !== 'off')
     voice.style.setProperty('--lv', V.level.toFixed(3))
     bars.forEach((b, i) => {
-      const mid = 1 - Math.abs(i - 9.5) / 13
+      const mid = 1 - Math.abs(i - 13.5) / 18
       const n = 0.5 + 0.5 * Math.sin(s * (9 + (i % 5) * 1.7) + i * 2.4)
       b.style.setProperty('--h', (0.07 + V.level * mid * (0.25 + 0.75 * n)).toFixed(3))
     })
@@ -397,6 +677,7 @@
   function hold(on) {
     if (V.down === on) return
     V.down = on
+    if (on) sound.unlock()
     voice.classList.toggle('holding', on)
     if (!V.raf) { V.last = performance.now(); V.raf = requestAnimationFrame(voiceFrame) }
   }
@@ -429,6 +710,7 @@
     ok: () => t([`已切到${t(APPS[order[0]].n)}。再点 R1，就能切回来。`, `Now in ${t(APPS[order[0]].n)}. Tap R1 again to swap back.`]),
   }
   function drawApps(tick) {
+    if (tick) sound.play('tick', { pan: (S.i - 2) * 0.12 })
     $('#apps').innerHTML = order.map((id, i) => `<div class="app${S.open && i === S.i ? ' sel' : ''}${tick && i === S.i ? ' tick' : ''}">${APPS[id].i}</div>`).join('')
     $('#app-name').textContent = t(APPS[order[S.open ? S.i : 0]].n)
     $('#sw-state').textContent = swMsg[S.msg]()
@@ -455,8 +737,8 @@
   /* ---------------------------------------------------------------- card C: trigger curves */
   const X0 = 24
   const W = 428
-  const Y0 = 164
-  const H = 144
+  const Y0 = 142
+  const H = 122
   const curve = $('#curve')
   curve.innerHTML = `<defs><linearGradient id="cv-fill" x1="0" y1="0" x2="0" y2="1">${stop(0, AMBER, 0.3) + stop(1, AMBER, 0)}</linearGradient></defs>
     ${[0, 4, 8].map((f) => `<path d="M${X0} ${Y0 - (f / 8) * H}H${X0 + W}" stroke="rgb(255 255 255 / .09)"/><text x="${X0 - 9}" y="${Y0 - (f / 8) * H + 4}" text-anchor="end">${f}</text>`).join('')}
@@ -509,10 +791,17 @@
   modes.innerHTML = Object.keys(MODES).map((m) => `<button type="button" data-mode="${m}"></button>`).join('')
   $$('button', modes).forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode, b)))
   onLang.push(() => {
-    $$('button', modes).forEach((b) => { b.textContent = t(MODES[b.dataset.mode].name) + (b.dataset.mode === 'off' || b.dataset.mode === 'multi' ? '' : ` ${MODES[b.dataset.mode].id}`) })
+    $$('button', modes).forEach((b) => { b.textContent = t(MODES[b.dataset.mode].name) })
     curveText()
   })
-  pull.addEventListener('input', () => { drawCurve(); curveText() })
+  let wasAt = +pull.value
+  pull.addEventListener('input', () => {
+    drawCurve()
+    curveText()
+    /* WallClick belongs to the R2 binding, which fires at 0.90 of the travel. */
+    if (mode === 'weapon' && wasAt < 90 && +pull.value >= 90) sound.play('wall', { pan: 0.2 })
+    wasAt = +pull.value
+  })
   setMode('weapon', $('[data-mode="weapon"]', modes))
 
   /* ---------------------------------------------------------------- card D: ratchet scroll */
@@ -542,7 +831,8 @@
     }
     ctx.fillStyle = AMBER
     ctx.globalAlpha = 0.55 + 0.45 * R.flash
-    ctx.fillRect(0, mid - 1 - R.flash, w, 2 + R.flash * 2)
+    /* Leave a gap where the px labels pass, so the line never strikes them through. */
+    for (const [x, len] of [[0, 46], [116, w]]) ctx.fillRect(x, mid - 1 - R.flash, len, 2 + R.flash * 2)
     ctx.globalAlpha = 1
   }
   function scrollFrame(now) {
@@ -555,6 +845,7 @@
       R.lastTick = now
       R.ticks++
       R.flash = 1
+      sound.play('tick', { pan: 0.1 })
       $('#ticks').textContent = R.ticks
       const p = $('#pulse')
       p.classList.remove('go')
@@ -573,6 +864,7 @@
   knob.addEventListener('pointerdown', (e) => {
     if (e.button) return
     try { knob.setPointerCapture(e.pointerId) } catch { /* synthetic */ }
+    sound.unlock()
     R.drag = true
     R.y0 = e.clientY
     knob.classList.add('drag')
@@ -611,6 +903,13 @@
   onLang.push(drawKeys)
   $$('#keys-seg button').forEach((b) => b.addEventListener('click', () => { cat = b.dataset.cat; press($('#keys-seg'), b); drawKeys() }))
 
+  /* Old links to #layout and #architecture now land on folded sections: open them. */
+  const openHash = () => {
+    const d = /^#(layout|architecture)$/.test(location.hash) && $(location.hash)
+    if (d) { d.open = true; d.scrollIntoView() }
+  }
+  addEventListener('hashchange', openHash)
+
   /* ---------------------------------------------------------------- lightbox */
   const box = $('#lightbox')
   $$('.zoom').forEach((b) => b.addEventListener('click', () => {
@@ -648,5 +947,7 @@
   })
 
   select('l2')
+  note = INVITE
   applyLang()
+  openHash()
 })()
