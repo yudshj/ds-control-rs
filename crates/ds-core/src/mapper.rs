@@ -1639,7 +1639,7 @@ mod tests {
         let chord = profile
             .bindings
             .iter_mut()
-            .find(|binding| binding.id == "default-l1-circle-cut")
+            .find(|binding| binding.id == "default-l1-circle-paste")
             .expect("default L1 + Circle chord");
         chord.action = Action::key_hold("Fn");
         chord.open_mic = true;
@@ -2133,7 +2133,7 @@ mod tests {
         let l1 = crate::protocol::Buttons::L1;
         let square = crate::protocol::Buttons::SQUARE;
 
-        // L1 then Square: copy fires on Square's rising edge, and Backspace never leaks.
+        // L1 then Square: cut fires on Square's rising edge, and Backspace never leaks.
         let mut mapper = InputMapper::new();
         assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
         let out = press(&mut mapper, &profile, l1.union(square), 0.004);
@@ -2141,8 +2141,8 @@ mod tests {
             out.events,
             vec![
                 MapperEvent::Haptic(HapticCue::TapConfirm),
-                key_down("C", &["cmd"]),
-                key_up("C", &["cmd"]),
+                key_down("X", &["cmd"]),
+                key_up("X", &["cmd"]),
             ]
         );
         assert_eq!(count_key_events(&out.events, "Backspace", true), 0);
@@ -2154,15 +2154,15 @@ mod tests {
             .events
             .is_empty());
 
-        // Same-tick L1 + Square also fires copy and suppresses Backspace.
+        // Same-tick L1 + Square also fires cut and suppresses Backspace.
         let mut mapper = InputMapper::new();
         let out = press(&mut mapper, &profile, l1.union(square), 0.004);
         assert_eq!(
             out.events,
             vec![
                 MapperEvent::Haptic(HapticCue::TapConfirm),
-                key_down("C", &["cmd"]),
-                key_up("C", &["cmd"]),
+                key_down("X", &["cmd"]),
+                key_up("X", &["cmd"]),
             ]
         );
         assert_eq!(count_key_events(&out.events, "Backspace", true), 0);
@@ -2241,7 +2241,7 @@ mod tests {
             }]
         );
 
-        // Keep L1 held and roll Square -> Cross: copy then paste, with no Backspace and no
+        // Keep L1 held and roll Square -> Cross: cut then copy, with no Backspace and no
         // leaked MouseDown(Left) from Cross's own hold binding.
         let mut mapper = InputMapper::new();
         assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
@@ -2250,8 +2250,8 @@ mod tests {
             out.events,
             vec![
                 MapperEvent::Haptic(HapticCue::TapConfirm),
-                key_down("C", &["cmd"]),
-                key_up("C", &["cmd"]),
+                key_down("X", &["cmd"]),
+                key_up("X", &["cmd"]),
             ]
         );
         let out = press(&mut mapper, &profile, l1.union(cross), 0.004);
@@ -2259,10 +2259,10 @@ mod tests {
             out.events,
             vec![
                 MapperEvent::Haptic(HapticCue::TapConfirm),
-                key_down("V", &["cmd"]),
-                key_up("V", &["cmd"]),
+                key_down("C", &["cmd"]),
+                key_up("C", &["cmd"]),
             ],
-            "newly pressed Cross must trigger paste without releasing L1"
+            "newly pressed Cross must trigger copy without releasing L1"
         );
         assert_eq!(count_key_events(&out.events, "Backspace", true), 0);
         assert!(!out.events.iter().any(|event| matches!(

@@ -82,9 +82,9 @@
 | `△ (Triangle)` | Tap | `Space` | — |
 | `R1` | Tap | `Escape` | — |
 | `L1 + R1` | Chord | **App Switcher (`⌘ + Tab`)** | Hold `L1`, tap `R1`/`→` next, `←`/`□` prev, `○` cancel |
-| `L1 + □` | Chord | Copy (`⌘C`) | L1 layer |
-| `L1 + ✕` | Chord | Paste (`⌘V`) | L1 layer |
-| `L1 + ○` | Chord | Cut (`⌘X`) | L1 layer |
+| `L1 + ✕` | Chord | Copy (`⌘C`) | L1 layer |
+| `L1 + ○` | Chord | Paste (`⌘V`) | L1 layer |
+| `L1 + □` | Chord | Cut (`⌘X`) | L1 layer |
 | `L1 + △` | Chord | Select All (`⌘A`) | L1 layer |
 | `L1 + D-Pad ←` | Chord | Mouse Back (`M4`) | L1 layer |
 | `L1 + D-Pad →` | Chord | Mouse Forward (`M5`) | L1 layer |

@@ -51,9 +51,9 @@ export const APP_SWITCHER_BINDING = bind('default-l1-r1-app-switcher', 'l1', 'ch
 
 /** Editing and navigation while L1 is held; also offered as a one-click template. */
 export const L1_LAYER_BINDINGS: Binding[] = [
-  l1('default-l1-square-copy', 'square', key('C', 'cmd')),
-  l1('default-l1-cross-paste', 'cross', key('V', 'cmd')),
-  l1('default-l1-circle-cut', 'circle', key('X', 'cmd')),
+  l1('default-l1-cross-copy', 'cross', key('C', 'cmd')),
+  l1('default-l1-circle-paste', 'circle', key('V', 'cmd')),
+  l1('default-l1-square-cut', 'square', key('X', 'cmd')),
   l1('default-l1-triangle-select-all', 'triangle', key('A', 'cmd')),
   l1('default-l1-dpad-left-back', 'dpad_left', { kind: 'mouse_click', button: 'back' }),
   l1('default-l1-dpad-right-forward', 'dpad_right', { kind: 'mouse_click', button: 'forward' }),

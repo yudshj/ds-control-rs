@@ -817,8 +817,8 @@ pub fn default_preferences() -> Preferences {
 /// - L1 + R1 chord -> transient application switcher (⌘+Tab; L1 holds Cmd, R1 steps, see
 ///   [`Action::AppSwitcher`]); L1 has no single-key binding so it is a conflict-free left-hand
 ///   modifier;
-/// - L1 transient edit/navigation combos (all with the `TapConfirm` cue): Square copy (`⌘C`),
-///   Cross paste (`⌘V`), Circle cut (`⌘X`), Triangle select all (`⌘A`), D-pad left mouse Back,
+/// - L1 transient edit/navigation combos (all with the `TapConfirm` cue): Cross copy (`⌘C`),
+///   Circle paste (`⌘V`), Square cut (`⌘X`), Triangle select all (`⌘A`), D-pad left mouse Back,
 ///   D-pad right mouse Forward, D-pad down undo (`⌘Z`), D-pad up redo (`⇧⌘Z`);
 /// - Circle right click, Square Backspace, Triangle Space, R1 Escape;
 /// - D-pad arrows; touchpad left/right halves click left/right;
@@ -862,33 +862,33 @@ pub fn default_bindings() -> Vec<Binding> {
             .with_haptic(HapticCue::ScrollTick),
         Binding::chord(
             InputId::L1,
-            InputId::Square,
+            InputId::Cross,
             Action::KeyTap {
                 key: "C".into(),
                 modifiers: vec!["cmd".into()],
             },
         )
-        .with_id("default-l1-square-copy")
-        .with_haptic(HapticCue::TapConfirm),
-        Binding::chord(
-            InputId::L1,
-            InputId::Cross,
-            Action::KeyTap {
-                key: "V".into(),
-                modifiers: vec!["cmd".into()],
-            },
-        )
-        .with_id("default-l1-cross-paste")
+        .with_id("default-l1-cross-copy")
         .with_haptic(HapticCue::TapConfirm),
         Binding::chord(
             InputId::L1,
             InputId::Circle,
             Action::KeyTap {
+                key: "V".into(),
+                modifiers: vec!["cmd".into()],
+            },
+        )
+        .with_id("default-l1-circle-paste")
+        .with_haptic(HapticCue::TapConfirm),
+        Binding::chord(
+            InputId::L1,
+            InputId::Square,
+            Action::KeyTap {
                 key: "X".into(),
                 modifiers: vec!["cmd".into()],
             },
         )
-        .with_id("default-l1-circle-cut")
+        .with_id("default-l1-square-cut")
         .with_haptic(HapticCue::TapConfirm),
         Binding::chord(
             InputId::L1,
@@ -1125,9 +1125,9 @@ mod tests {
                 "default-triangle-space",
                 "default-r1-escape",
                 "default-l1-r1-app-switcher",
-                "default-l1-square-copy",
-                "default-l1-cross-paste",
-                "default-l1-circle-cut",
+                "default-l1-cross-copy",
+                "default-l1-circle-paste",
+                "default-l1-square-cut",
                 "default-l1-triangle-select-all",
                 "default-l1-dpad-left-back",
                 "default-l1-dpad-right-forward",
@@ -1209,24 +1209,24 @@ mod tests {
 
         let l1_chords: &[(&str, InputId, Action)] = &[
             (
-                "default-l1-square-copy",
-                InputId::Square,
+                "default-l1-cross-copy",
+                InputId::Cross,
                 Action::KeyTap {
                     key: "C".into(),
                     modifiers: vec!["cmd".into()],
                 },
             ),
             (
-                "default-l1-cross-paste",
-                InputId::Cross,
+                "default-l1-circle-paste",
+                InputId::Circle,
                 Action::KeyTap {
                     key: "V".into(),
                     modifiers: vec!["cmd".into()],
                 },
             ),
             (
-                "default-l1-circle-cut",
-                InputId::Circle,
+                "default-l1-square-cut",
+                InputId::Square,
                 Action::KeyTap {
                     key: "X".into(),
                     modifiers: vec!["cmd".into()],
