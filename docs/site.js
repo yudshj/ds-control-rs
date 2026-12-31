@@ -293,13 +293,30 @@
     rs: { cap: ['右摇杆', 'Right stick'], c: AMBER, at: [417, 268], h: ['滚动，带刻度', 'Scroll in clicks'], d: ['自然滚动，每 120 px 一次刻度', 'Natural scrolling, one click every 120 px'], s: 'tick', w: 'tick' },
     touchpad: { cap: ['触控板', 'Touchpad'], c: ICE, at: [320, 142], h: ['滑动移光标', 'Glide and click'], d: ['滑动移动光标，左右半边分别是左右键', 'Glide to move; the halves click left and right'], s: 'tap', w: 'tap' },
     mute: { cap: ['静音键', 'Mute'], c: AMBER, at: [320, 296], h: ['开关麦克风', 'Toggle the mic'], s: 'mic', w: 'mic' },
+    create: { cap: 'Create', c: ICE, at: [181, 112], h: ['默认留空，随你改', 'Unbound. Yours to set.'] },
+    options: { cap: 'Options', c: ICE, at: [459, 112], h: ['默认留空，随你改', 'Unbound. Yours to set.'] },
     ps: { cap: 'PS', c: ICE, at: [320, 262], h: ['长按，暂停控制', 'Hold to pause'], d: ['长按暂停或恢复桌面控制', 'Hold to pause or resume desktop control'], l: ['桌面控制已暂停', 'Control paused'], s: 'profile', w: 'profile' },
+  }
+  /* Hold L1 and these controls become an edit and navigation layer. */
+  const LAYER = {
+    cross: ['复制 ⌘C', 'Copy ⌘C'], circle: ['粘贴 ⌘V', 'Paste ⌘V'], square: ['剪切 ⌘X', 'Cut ⌘X'], triangle: ['全选 ⌘A', 'Select all ⌘A'],
+    Left: ['后退 M4', 'Back M4'], Right: ['前进 M5', 'Forward M5'], Down: ['撤销 ⌘Z', 'Undo ⌘Z'], Up: ['重做 ⇧⌘Z', 'Redo ⇧⌘Z'],
   }
   const INVITE = ['按一下，真的会响', 'Press me. I click.']
   const TAIL = ['尾音 400 ms', '400 ms tail']
 
+  /* Everything the 3D controller needs to know. This file writes it, scene3d.js reads it, and
+   * the hooks stay no-ops until (or unless) the 3D scene is running. */
+  const rig = {
+    travel: { l2: 0, r2: 0 }, stick: { ls: [0, 0], rs: [0, 0] }, // hero drawing or real controller
+    card: { l2: 0, r2: 0, ry: 0 }, // the cards further down
+    down: new Set(), dirs: new Set(), taps: new Set(), on: 'l2',
+    voice: 0, buzz: 0, live: false, light: ICE, pointer: [0, 0],
+    kick() {}, pick: null,
+  }
+  const tapPart = (name, ms = 130) => { rig.taps.add(name); setTimeout(() => rig.taps.delete(name), ms) }
+
   const stage = $('#stage')
-  const hero = $('.hero')
   const key = (id, shape, mark = '', hit = '') =>
     `<g class="key" data-key="${id}" style="--k:${KEYS[id].c}" tabindex="0" role="button">${hit}<g class="f" stroke-width="1.2">${shape}</g><g class="o glowable" stroke-width="1.2">${shape}</g><g class="m">${mark}</g></g>`
   const trigger = (id) => {
@@ -348,7 +365,7 @@
     <g fill="rgb(255 255 255 / .18)">${dots}</g>
     <g fill="none" stroke-linecap="round" pointer-events="none">${LIGHTS.map((d) => `<path d="${d}" stroke="#0a0b0e" stroke-width="6"/><g style="stroke:var(--light)"><path d="${d}" stroke-width="16" opacity=".15"/><path d="${d}" stroke-width="9" opacity=".3"/><path d="${d}" stroke-width="4"/></g><path d="${d}" stroke="#fff" stroke-width="1.3" opacity=".55"/>`).join('')}</g>
     <g class="key" data-key="touchpad" style="--k:${ICE}" tabindex="0" role="button"><path d="${TOUCH}" fill="url(#p-touch)" stroke="rgb(255 255 255 / .17)" stroke-width="1.2"/><path class="o" d="${TOUCH}" style="fill:color-mix(in srgb, var(--k) 24%, transparent)" stroke-width="1.6"/><path d="M320 176V198" stroke="rgb(255 255 255 / .16)"/></g>
-    <g fill="url(#p-btn)" stroke="rgb(255 255 255 / .17)" stroke-width="1.2"><rect x="-6" y="-14" width="12" height="28" rx="6" transform="translate(181 112) rotate(-14)"/><rect x="-6" y="-14" width="12" height="28" rx="6" transform="translate(459 112) rotate(14)"/></g>
+    ${key('create', '<rect x="-6" y="-14" width="12" height="28" rx="6" transform="translate(181 112) rotate(-14)"/>')}${key('options', '<rect x="-6" y="-14" width="12" height="28" rx="6" transform="translate(459 112) rotate(14)"/>')}
     ${key('dpad', arms, marks, '<circle cx="133" cy="185" r="50" fill="transparent"/>')}
     ${face('triangle', 0, -1)}${face('circle', 1, 0)}${face('cross', 0, 1)}${face('square', -1, 0)}
     ${thumb('ls', 223)}${thumb('rs', 417)}
@@ -361,6 +378,7 @@
   const knobs = { ls: $('.knob-g', groups.ls), rs: $('.knob-g', groups.rs) }
   const fills = { l2: $('.trig-fill', groups.l2), r2: $('.trig-fill', groups.r2) }
   const setTravel = (id, v) => {
+    rig.travel[id] = clamp(v)
     fills[id].style.transform = `translateY(${61 * (1 - clamp(v))}px)`
     $('.m', groups[id]).style.cssText = v > 0.5 ? 'fill:#06121e' : 'fill:#b9c0cc'
     if (id === current) {
@@ -368,7 +386,7 @@
       dot.style.cy = `${52 - (force(KEYS[id].force, clamp(v)) / 8) * 46}px`
     }
   }
-  const setKnob = (id, x, y) => { knobs[id].style.transform = `translate(${x * 13}px, ${y * 13}px)` }
+  const setKnob = (id, x, y) => { rig.stick[id] = [x, y]; knobs[id].style.transform = `translate(${x * 13}px, ${y * 13}px)` }
 
   /* ---- the island: a pill above the triggers that says what your finger is doing */
   const island = $('#readout')
@@ -382,7 +400,7 @@
   let resize = null
   function paint() {
     const k = KEYS[current]
-    hero.style.setProperty('--light', k.c)
+    tint()
     const text = t(note ?? k.h)
     const cap = Array.isArray(k.cap) ? t(k.cap) : k.cap
     if (title.textContent !== text || $('#ro-key').textContent !== cap) {
@@ -420,7 +438,7 @@
 
   /** Highlight a control. `depth` is how far it is drawn pressed: a hover rests, a press bottoms out. */
   function select(id, depth = 1) {
-    current = id
+    current = rig.on = id
     note = null
     for (const [k, g] of Object.entries(groups)) g.classList.toggle('on', k === id || k === KEYS[id].also)
     if (!gamepadOn) {
@@ -442,7 +460,7 @@
   }
   const panOf = (id) => (KEYS[id].at[0] - CX) / 640
   const down = (id, on) => {
-    for (const k of [id, KEYS[id].also]) if (k) groups[k].classList.toggle('down', on)
+    for (const k of [id, KEYS[id].also]) if (k) { groups[k].classList.toggle('down', on); rig.down[on ? 'add' : 'delete'](k) }
     island.classList.toggle('down', on)
   }
 
@@ -453,6 +471,7 @@
   let noteTimer = 0
   function pressKey(id) {
     if (pressed) releaseKey()
+    if (id === 'dpad' && !rig.dirs.size) rig.dirs.add('Up')
     clearTimeout(noteTimer)
     pressed = id
     takeOver()
@@ -464,6 +483,7 @@
     ripple(id)
     if (id === 'rs') for (const delay of [0, 0.06, 0.12]) sound.play('tick', { delay, pan: panOf(id) })
     else sound.play(k.s, { delay: id === 'r2' ? 0.09 : id === 'l2' ? 0.03 : 0, pan: panOf(id) })
+    if (k.s) setTimeout(() => rig.kick(id === 'r2' ? 1.6 : 1), id === 'r2' ? 90 : 0)
     if (k.l) longTimer = setTimeout(() => say(k.l), 450)
   }
   function releaseKey() {
@@ -498,14 +518,29 @@
     stopTour()
     if (v && !taken) tour = setInterval(() => select(TOUR[(TOUR.indexOf(current) + 1) % TOUR.length]), 4500)
   })
-  const keyOf = (e) => e.target.closest?.('.key')?.dataset.key
+  /* In 3D the drawing is invisible but still takes focus; the pointer is answered by a ray into the model. */
+  const keyOf = (e) => {
+    if (!rig.pick || e.clientX === undefined) return e.target.closest?.('.key')?.dataset.key
+    const hit = rig.pick(e.clientX, e.clientY)
+    if (!pressed) rig.dirs = new Set(hit?.dir ? [hit.dir] : [])
+    return hit?.id
+  }
   const pad = $('#pad')
-  pad.addEventListener('pointerover', (e) => {
+  let probe = 0
+  pad.addEventListener('pointermove', (e) => {
+    if (!rig.pick || probe || e.pointerType === 'touch') return
+    probe = requestAnimationFrame(() => { probe = 0; hover(e) })
+  })
+  pad.addEventListener('pointerover', (e) => { if (!rig.pick) hover(e) })
+  addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') rig.pointer = [(e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1] }, { passive: true })
+  function hover(e) {
+    if (pressed || e.pointerType === 'touch') return
     const id = keyOf(e)
-    if (!id || pressed || e.pointerType === 'touch') return
+    pad.classList.toggle('hot', !!id)
+    if (!id) return
     takeOver()
     if (id !== current || note === INVITE) select(id, REST)
-  })
+  }
   pad.addEventListener('pointerdown', (e) => { const id = keyOf(e); if (id && !e.button) pressKey(id) })
   for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, releaseKey)
   pad.addEventListener('contextmenu', (e) => { if (keyOf(e)) e.preventDefault() })
@@ -528,7 +563,7 @@
 
   /* A connected controller drives the drawing, the pill and the sound through the Gamepad API,
    * with the same thresholds as the app: L2 at 0.35, R2 at 0.90, a tick every 120 px. */
-  const PADMAP = ['cross', 'circle', 'square', 'triangle', 'l1', 'r1', 'l2', 'r2', null, null, 'ls', 'rs', 'dpad', 'dpad', 'dpad', 'dpad', 'ps', 'touchpad']
+  const PADMAP = ['cross', 'circle', 'square', 'triangle', 'l1', 'r1', 'l2', 'r2', 'create', 'options', 'ls', 'rs', 'dpad', 'dpad', 'dpad', 'dpad', 'ps', 'touchpad']
   function hint() {
     $('#pad-hint').textContent = gamepadOn
       ? sound.waiting
@@ -538,13 +573,14 @@
         ? t(['按一下试试，有声音的。连着手柄？直接按真的那个。', 'Psst… press something. It clicks. Got a controller connected? Press the real one.'])
         : t(['声音关着，按键照样会动。', 'Sound is off. The buttons still move.'])
   }
+  const DIRS = { 12: 'Up', 13: 'Down', 14: 'Left', 15: 'Right' }
   let held = new Set()
   let polling = false
   const G = { l2: false, r2: false, pos: 0, last: 0, lastTick: 0 }
   function poll(now) {
     const gp = [...(navigator.getGamepads?.() ?? [])].find((g) => g && g.connected && g.mapping === 'standard')
     if (!gp) {
-      gamepadOn = polling = G.l2 = G.r2 = false
+      gamepadOn = polling = rig.live = G.l2 = G.r2 = false
       for (const id of held) down(id, false)
       held = new Set()
       listen(false)
@@ -555,24 +591,30 @@
     }
     const dt = Math.min(50, now - G.last) / 1000
     G.last = now
-    if (stageSeen) {
+    if (stageSeen || rig.pick) {
       const cur = new Set()
       gp.buttons.forEach((b, i) => { if (PADMAP[i] && (b.pressed || b.value > 0.15)) cur.add(PADMAP[i]) })
+      rig.dirs = new Set(Object.keys(DIRS).filter((i) => gp.buttons[i]?.pressed).map((i) => DIRS[i]))
       const [lx = 0, ly = 0, rx = 0, ry = 0] = gp.axes
       if (Math.hypot(lx, ly) > 0.3) cur.add('ls')
       if (Math.hypot(rx, ry) > 0.3) cur.add('rs')
       for (const id of cur) {
         if (held.has(id)) continue
         const chord = id === 'r1' && cur.has('l1')
+        const layer = cur.has('l1') && (LAYER[id] ?? (id === 'dpad' && LAYER[[...rig.dirs][0]]))
         takeOver()
         clearTimeout(noteTimer)
-        if (!G.l2) { select(chord ? 'l1' : id); if (chord) say(KEYS.l1.p) }
+        if (!G.l2) { select(chord ? 'l1' : id); if (chord) say(KEYS.l1.p); else if (layer) say(layer) }
         down(id, true)
         ripple(id)
         /* Triggers fire at their thresholds, the stick per detent, and L1 alone is only a modifier. */
-        if (!KEYS[id].force && id !== 'rs' && id !== 'l1') sound.play(chord ? 'tick' : KEYS[id].s, { pan: panOf(id) })
+        if (!KEYS[id].force && id !== 'rs' && id !== 'l1') {
+          sound.play(chord ? 'tick' : layer ? 'tap' : KEYS[id].s, { pan: panOf(id) })
+          if (layer || KEYS[id].s) rig.kick()
+        }
       }
       for (const id of held) if (!cur.has(id)) { down(id, false); island.classList.toggle('down', cur.size > 0) }
+      if (held.size && !cur.size && note && !G.l2) { clearTimeout(noteTimer); noteTimer = setTimeout(() => say(null), 900) }
       held = cur
       const l2 = gp.buttons[6]?.value ?? 0
       const r2 = gp.buttons[7]?.value ?? 0
@@ -581,11 +623,11 @@
         clearTimeout(noteTimer)
         if (G.l2) { listen(true); select('l2'); say(KEYS.l2.p); sound.play('mic', { pan: panOf('l2') }) } else talkEnd()
       }
-      if (!G.r2 && r2 >= 0.9) { G.r2 = true; if (!G.l2) { select('r2'); say(KEYS.r2.p) } sound.play('wall', { pan: panOf('r2') }) }
+      if (!G.r2 && r2 >= 0.9) { G.r2 = true; if (!G.l2) { select('r2'); say(KEYS.r2.p) } sound.play('wall', { pan: panOf('r2') }); rig.kick(1.6) }
       if (G.r2 && r2 < 0.8) { G.r2 = false; if (note === KEYS.r2.p) say(null) }
       const mark = Math.floor(G.pos / 120)
       if (Math.abs(ry) > 0.12) G.pos += Math.sign(ry) * ry * ry * 1300 * dt
-      if (Math.floor(G.pos / 120) !== mark && now - G.lastTick >= 50) { G.lastTick = now; sound.play('tick', { pan: panOf('rs') }) }
+      if (Math.floor(G.pos / 120) !== mark && now - G.lastTick >= 50) { G.lastTick = now; sound.play('tick', { pan: panOf('rs') }); rig.kick(0.7) }
       setTravel('l2', l2)
       setTravel('r2', r2)
       setKnob('ls', lx, ly)
@@ -595,7 +637,7 @@
   }
   addEventListener('gamepadconnected', () => {
     if (polling) return
-    gamepadOn = polling = true
+    gamepadOn = polling = rig.live = true
     stage.classList.add('live')
     hint()
     requestAnimationFrame(poll)
@@ -651,7 +693,7 @@
     if (fnDown) { V.open = true; V.until = now + 400 } else if (V.open && now >= V.until) V.open = false
     const state = fnDown ? 'on' : V.open ? 'tail' : 'off'
     if (state !== V.state) {
-      if (state === 'on') sound.play('mic', { pan: -0.15 })
+      if (state === 'on') { sound.play('mic', { pan: -0.15 }); rig.kick(0.8) }
       else if (V.state === 'on') sound.play('micoff', { pan: -0.15 })
       V.state = state
       micText()
@@ -664,6 +706,8 @@
     voice.classList.toggle('open-fn', fnDown)
     voice.classList.toggle('mic-on', state !== 'off')
     voice.style.setProperty('--lv', V.level.toFixed(3))
+    rig.voice = V.level < 0.005 ? 0 : V.level
+    rig.card.l2 = V.travel
     bars.forEach((b, i) => {
       const mid = 1 - Math.abs(i - 13.5) / 18
       const n = 0.5 + 0.5 * Math.sin(s * (9 + (i % 5) * 1.7) + i * 2.4)
@@ -710,7 +754,7 @@
     ok: () => t([`已切到${t(APPS[order[0]].n)}。再点 R1，就能切回来。`, `Now in ${t(APPS[order[0]].n)}. Tap R1 again to swap back.`]),
   }
   function drawApps(tick) {
-    if (tick) sound.play('tick', { pan: (S.i - 2) * 0.12 })
+    if (tick) { sound.play('tick', { pan: (S.i - 2) * 0.12 }); rig.kick() }
     $('#apps').innerHTML = order.map((id, i) => `<div class="app${S.open && i === S.i ? ' sel' : ''}${tick && i === S.i ? ' tick' : ''}">${APPS[id].i}</div>`).join('')
     $('#app-name').textContent = t(APPS[order[S.open ? S.i : 0]].n)
     $('#sw-state').textContent = swMsg[S.msg]()
@@ -721,6 +765,9 @@
   $$('[data-sw]').forEach((b) => b.addEventListener('click', () => {
     const n = order.length
     const act = b.dataset.sw
+    /* L1 stays down for as long as the switcher is open. */
+    if (act === 'ok') rig.taps.delete('Bumper_L1'); else { rig.taps.add('Bumper_L1'); tapPart({ next: 'Bumper_R1', prev: 'Dpad_Left', cancel: 'Button_Circle' }[act]) }
+    if (act === 'cancel') setTimeout(() => rig.taps.delete('Bumper_L1'), 260)
     if (act === 'next') {
       if (S.open) S.i = (S.i + 1) % n
       else { S.open = true; S.i = 1 }
@@ -795,11 +842,23 @@
     curveText()
   })
   let wasAt = +pull.value
+  let calmDown = 0
+  /** Shake the model while the finger moves through a zone that pushes back. */
+  const feel = () => {
+    const x = +pull.value / 100
+    rig.card.r2 = x
+    rig.buzz = mode === 'vib' ? ramp(x, 0.18, 0.22) : mode === 'weapon' && x > 0.3 && x < 0.66 ? 0.6 : 0
+    clearTimeout(calmDown)
+    calmDown = setTimeout(() => { rig.buzz = 0 }, mode === 'vib' ? 700 : 140)
+  }
+  modes.addEventListener('click', feel)
+  rig.card.r2 = +pull.value / 100
   pull.addEventListener('input', () => {
     drawCurve()
     curveText()
+    feel()
     /* WallClick belongs to the R2 binding, which fires at 0.90 of the travel. */
-    if (mode === 'weapon' && wasAt < 90 && +pull.value >= 90) sound.play('wall', { pan: 0.2 })
+    if (mode === 'weapon' && wasAt < 90 && +pull.value >= 90) { sound.play('wall', { pan: 0.2 }); rig.kick(1.6) }
     wasAt = +pull.value
   })
   setMode('weapon', $('[data-mode="weapon"]', modes))
@@ -846,6 +905,7 @@
       R.ticks++
       R.flash = 1
       sound.play('tick', { pan: 0.1 })
+      rig.kick(0.8)
       $('#ticks').textContent = R.ticks
       const p = $('#pulse')
       p.classList.remove('go')
@@ -857,7 +917,7 @@
     R.raf = R.v || R.flash ? requestAnimationFrame(scrollFrame) : 0
   }
   function tilt(v) {
-    R.v = v
+    R.v = rig.card.ry = v
     knob.style.transform = `translateY(${v * 24}px)`
     if (v && !R.raf) { R.last = performance.now(); R.raf = requestAnimationFrame(scrollFrame) }
   }
@@ -890,6 +950,8 @@
     ['key', ['△'], ['短按', 'Tap'], ['Space', 'Space'], null],
     ['key', ['R1'], ['短按', 'Tap'], ['Escape', 'Escape'], null],
     ['sys', ['L1', 'R1'], ['组合键', 'Chord'], ['切换应用（⌘ + Tab）', 'App switcher (⌘ + Tab)'], ['R1/→ 下一个，←/□ 上一个，○ 取消', 'R1/→ next, ←/□ previous, ○ cancel']],
+    ...[['✕', '复制', 'Copy', '⌘C'], ['○', '粘贴', 'Paste', '⌘V'], ['□', '剪切', 'Cut', '⌘X'], ['△', '全选', 'Select all', '⌘A'], ['←', '后退', 'Back', 'M4'], ['→', '前进', 'Forward', 'M5'], ['↓', '撤销', 'Undo', '⌘Z'], ['↑', '重做', 'Redo', '⇧⌘Z']]
+      .map(([k, z, en, keys], i) => ['l1', ['L1', k], ['组合键', 'Chord'], [`${z}（${keys}）`, `${en} (${keys})`], i ? null : ['L1 编辑与导航层：按住进入，松开退出', 'L1 edit and navigation layer: hold to enter, release to leave']]),
     ['key', [['十字键', 'D-pad']], ['短按', 'Tap'], ['方向键', 'Arrow keys'], null],
     ['ptr', [['触控板 左 / 右', 'Touchpad L / R']], ['短按', 'Tap'], ['鼠标左键 / 右键', 'Left / right click'], ['单指滑动移动光标', 'Single-finger glide moves the cursor']],
     ['sys', [['静音键', 'Mute']], ['短按', 'Tap'], ['开关麦克风', 'Toggle mic'], ['同步手柄静音灯', 'Syncs with the controller mic LED']],
@@ -902,6 +964,97 @@
   }
   onLang.push(drawKeys)
   $$('#keys-seg button').forEach((b) => b.addEventListener('click', () => { cat = b.dataset.cat; press($('#keys-seg'), b); drawKeys() }))
+
+  /* ---------------------------------------------------------------- the journey down the page
+   * One number says how far the reader has come: 0 at the hero, 1 at the film, 2 at the voice card...
+   * The rail draws it and the 3D controller follows it. */
+  const CHAPTERS = [
+    ['#top', ['开场', 'Hello'], null], ['#features', ['演示', 'Demo'], ICE], ['#voice', ['按住说话', 'Talk'], ICE], ['#switch', ['切换应用', 'Switch'], VIOLET],
+    ['#trig', ['扳机', 'Triggers'], AMBER], ['#scroll', ['滚动', 'Scroll'], AMBER], ['#interface', ['界面', 'Interface'], ICE], ['#architecture', ['拆开看', 'Inside'], VIOLET],
+    ['#build', ['构建', 'Build'], ICE], ['#bye', ['收尾', 'Goodbye'], ICE],
+  ].map(([sel, name, c]) => ({ el: $(sel), sel, name, c, a: 0, b: 0 }))
+  const inside = $('#architecture')
+  const spots = {}
+  const rail = $('#rail')
+  rail.innerHTML = `<i></i>${CHAPTERS.map((c) => `<a href="${c.sel}"><span></span></a>`).join('')}`
+  const stops = $$('a', rail)
+  onLang.push(() => stops.forEach((a, i) => { $('span', a).textContent = t(CHAPTERS[i].name) }))
+  let far = 0
+  let here = 0
+  function measure() {
+    const y = scrollY
+    const vh = innerHeight
+    const box = (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top + y, w: r.width, h: r.height } }
+    let prev = -1e9
+    CHAPTERS.forEach((c, i) => {
+      const r = box(i === 6 ? $('.shot') : c.el)
+      const inset = Math.min(r.h, vh) * 0.3
+      c.a = i ? Math.max(r.y + inset, prev + 60) : -1e9
+      c.b = i ? Math.max(r.y + r.h - inset, c.a) : vh * 0.6
+      prev = c.b
+    })
+    const end = CHAPTERS[CHAPTERS.length - 1]
+    end.a = Math.min(end.a, document.documentElement.scrollHeight - vh / 2 - 30)
+    end.b = 1e9
+    spots.hero = box($('#pad'))
+    spots.end = box($('#bye-spot'))
+    spots.boom = inside.open ? box($('#boom')) : null
+    const card = box($('#voice'))
+    const left = card.x + card.w + 36
+    const right = root.clientWidth - 52
+    spots.lane = root.classList.contains('lane') && right - left > 300 ? { x: left, w: right - left } : null
+    walk()
+  }
+  function walk() {
+    const c = scrollY + innerHeight / 2
+    let i = CHAPTERS.findLastIndex((p) => c >= p.a)
+    if (i < 0) i = 0
+    const next = CHAPTERS[i + 1]
+    const k = next && c > CHAPTERS[i].b ? clamp((c - CHAPTERS[i].b) / (next.a - CHAPTERS[i].b)) : 0
+    far = i + k * k * (3 - 2 * k)
+    if (showInside()) far = 7
+    const now = Math.round(far)
+    rail.style.setProperty('--far', far / (CHAPTERS.length - 1))
+    if (now !== here) { here = now; tint() }
+    stops.forEach((a, j) => { if (j === now) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current') })
+  }
+  function showInside() {
+    if (!inside.open) return false
+    const r = inside.getBoundingClientRect()
+    return r.top < innerHeight * 0.75 && r.bottom > innerHeight * 0.4
+  }
+  function tint() {
+    rig.light = here && !gamepadOn ? CHAPTERS[here].c : KEYS[current].c
+    root.style.setProperty('--light', rig.light)
+  }
+  rig.journey = { target: () => far, spots: () => spots, open: showInside, y: () => scrollY }
+  rail.addEventListener('click', (e) => {
+    const i = stops.indexOf(e.target.closest('a'))
+    if (i < 0) return
+    e.preventDefault()
+    const { el } = CHAPTERS[i]
+    el.scrollIntoView({ block: el.classList.contains('card') || el === inside ? 'center' : 'start' })
+  })
+  addEventListener('scroll', walk, { passive: true })
+  addEventListener('resize', measure)
+  new ResizeObserver(measure).observe(document.body)
+
+  /* ---------------------------------------------------------------- 3D
+   * <html class="lane"> was set in the head when this browser can draw 3D. Load it after the page
+   * is up; until then, and whenever it fails, the 2D drawing above is the controller. */
+  function flat() {
+    root.classList.remove('lane', 'is3d')
+    rig.pick = null
+    measure()
+  }
+  if (root.classList.contains('lane')) {
+    const load = () => import('./scene3d.js')
+      .then((m) => m.start({ canvas: $('#scene'), glow: $('#glow'), rig, onLost: flat }))
+      .then(() => root.classList.add('is3d'))
+      .catch(flat)
+    if (document.readyState === 'complete') load()
+    else addEventListener('load', load, { once: true })
+  }
 
   /* Old links to #layout and #architecture now land on folded sections: open them. */
   const openHash = () => {
@@ -949,5 +1102,6 @@
   select('l2')
   note = INVITE
   applyLang()
+  measure()
   openHash()
 })()

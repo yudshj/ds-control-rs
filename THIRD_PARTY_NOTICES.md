@@ -27,6 +27,50 @@ License: https://creativecommons.org/licenses/by/4.0/
 
 Bundled GLB SHA-256: `534f153ab1ff1e0c9c8213a75bc9167ec6b5336fea9e3536ca8e6f6e81605efc` (unchanged upstream bytes). Runtime processing splits semantic parts, calibrates materials, adds face symbols/light geometry/outline; original geometry and embedded textures remain. Full provenance: `ui/public/models/DualSenseController-LICENSE.md`. The main page shows attribution and copyable addresses without navigating externally. Sony/PlayStation/DualSense trademarks remain their owners’; no affiliation or endorsement.
 
+## Project website (`docs/`): 3D controller and Three.js
+
+**Controller model.** `docs/media/dualsense.glb` is a modified version of
+“[Playstation 5 Dualsense](https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936)” by
+[AHarmlessPotato](https://sketchfab.com/AHarmlessPotato), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes made for this project:
+
+- third-party brand logos and wordmarks were removed;
+- the mesh was split into 24 independently movable rig nodes;
+- animations for the web page and original procedural matte textures were added.
+
+修改说明：已移除第三方品牌图形商标与文字标识、拆分 24 个独立可动骨骼节点，并制作网页端动画与原创程序化磨砂贴图。
+
+The same credit is in the website footer and in the file's own glTF metadata. This is a different file from the unchanged
+GLB described above. Sony, PlayStation and DualSense marks remain their owners' property; the author of the model and
+Sony do not endorse this project.
+
+**Three.js.** `docs/vendor/three/` holds a self-hosted copy of [Three.js](https://threejs.org) r188 (WebGPU build, `GLTFLoader`,
+`RoomEnvironment` and their helpers), MIT; the text is also in `docs/vendor/three/LICENSE`.
+
+```
+The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
 ## JavaScript dependencies
 
 Exact resolved versions and integrity are in `ui/package-lock.json`. Direct runtime dependencies: React/React DOM 19.2.8 (MIT), Three.js 0.185.1 (MIT), Radix dropdown/slot/switch/tooltip (MIT), class-variance-authority (Apache-2.0), clsx (MIT), tailwind-merge (MIT), lucide-react 1.26.0 (ISC; icon artwork also carries Lucide/Feather attribution included in its license). @github/markdown-toolbar-element 2.2.3 (MIT, note editor toolbar), marked 18.1.3 (MIT, note preview), motion 14.14.0 (MIT, animation). Dependency license texts are copied from the installed locked packages into the application’s `Resources/licenses` during packaging.

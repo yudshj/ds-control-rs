@@ -2,6 +2,7 @@
 
 :root {
   --bg: #07080b;
+  --light: #62b8ff; /* the lightbar: the only light on the page */
   --ink: #eef1f6;
   --sub: #a4acbb;
   --faint: #7d8696;
@@ -36,7 +37,7 @@ html[lang='zh-Hans'] {
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 84px; -webkit-text-size-adjust: 100%; background: var(--bg); }
+html { transition: --light 0.45s ease; scroll-behavior: smooth; scroll-padding-top: 84px; -webkit-text-size-adjust: 100%; background: var(--bg); }
 body {
   margin: 0;
   color: var(--ink);
@@ -68,6 +69,34 @@ kbd {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 1px 0 rgb(0 0 0 / 0.6);
 }
 main { overflow-x: clip; } /* the lightbar glow reaches past the viewport */
+main, footer { position: relative; z-index: 1; }
+
+/* ---------- 3D: a fixed stage behind the content, so it can never cover text ---------- */
+.scene, .glow { position: fixed; left: 0; top: 0; z-index: 0; pointer-events: none; visibility: hidden; }
+.scene { width: 100vw; height: 100vh; height: 100lvh; }
+.glow { width: 1500px; height: 1100px; margin: -550px 0 0 -750px; background: radial-gradient(50% 50%, color-mix(in srgb, var(--light) 32%, transparent), color-mix(in srgb, var(--light) 9%, transparent) 46%, transparent 92%); }
+.is3d .scene, .is3d .glow { visibility: visible; animation: arrive 0.7s ease-out; }
+@keyframes arrive { from { filter: opacity(0); } to { filter: opacity(1); } }
+.hero::before, .pad svg { transition: opacity 0.6s; }
+.is3d .hero::before { opacity: 0; }
+/* The drawing hands over to the model but stays in the tree: it carries focus and the labels. */
+.is3d .pad svg { opacity: 0; pointer-events: none; }
+.is3d .pad { touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.is3d .pad.hot { cursor: pointer; }
+.is3d .stage:has(.key:focus-visible) .island { outline: 2px solid var(--light); outline-offset: 3px; }
+.bye-spot, .boom { display: none; }
+.lane .bye-spot { display: block; width: min(420px, 84vw); aspect-ratio: 1.5; margin-bottom: 26px; }
+
+/* ---------- chapter rail ---------- */
+.rail { position: fixed; right: 18px; top: 50%; z-index: 30; display: flex; flex-direction: column; translate: 0 -50%; }
+.rail::before, .rail i { content: ''; position: absolute; right: 5px; top: 13px; bottom: 13px; width: 1px; background: rgb(255 255 255 / 0.12); }
+.rail i { background: var(--light); transform: scaleY(var(--far, 0)); transform-origin: top; box-shadow: 0 0 8px var(--light); }
+.rail a { position: relative; display: flex; align-items: center; justify-content: flex-end; width: 11px; height: 26px; text-decoration: none; }
+.rail a::after { content: ''; width: 5px; height: 5px; margin-right: 3px; border-radius: 50%; background: #4b5261; transition: background 0.25s, scale 0.26s var(--spring); }
+.rail a:hover::after { background: var(--ink); }
+.rail a[aria-current]::after { background: var(--light); scale: 1.7; }
+.rail span { position: absolute; right: 20px; padding: 3px 10px; border-radius: 11px; font-size: 12px; line-height: 1.4; white-space: nowrap; background: #000; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); opacity: 0; pointer-events: none; transition: opacity 0.18s; }
+.rail a:hover span, .rail a:focus-visible span { opacity: 1; }
 .nb { display: inline-block; white-space: nowrap; }
 .wrap { width: min(1200px, 100% - 48px); margin-inline: auto; }
 .fine { font-size: 13px; line-height: var(--fine-lh); color: var(--faint); }
@@ -112,8 +141,8 @@ main { overflow-x: clip; } /* the lightbar glow reaches past the viewport */
 .menu { display: none; }
 
 /* ---------- hero ---------- */
-/* --light is the only light on the page. It lives on .hero so the glow sits behind the headline. */
-.hero { --light: #62b8ff; position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; padding-top: clamp(28px, 6.2svh, 64px); text-align: center; transition: --light 0.45s ease; }
+/* The glow belongs to .hero, not .stage, so it sits behind the headline. */
+.hero { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; padding-top: clamp(28px, 6.2svh, 64px); text-align: center; }
 .hero::before {
   content: ''; position: absolute; z-index: -1; left: 50%; bottom: -6%; width: min(1500px, 150vw); height: 108%; translate: -50% 0; pointer-events: none;
   background: radial-gradient(50% 50% at 50% 52%, color-mix(in srgb, var(--light) 27%, transparent), color-mix(in srgb, var(--light) 9%, transparent) 46%, transparent 92%);
@@ -367,7 +396,8 @@ html[lang='zh-Hans'] h1, html[lang='zh-Hans'] .sec-head h2, html[lang='zh-Hans']
 .bye .btn { margin-top: 26px; }
 .bye .fine { margin-top: 16px; }
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 40px; margin-top: 64px; font-size: 13px; line-height: var(--fine-lh); color: var(--faint); }
-.foot a { margin-right: 20px; text-decoration: none; color: var(--sub); }
+.foot p:first-child a { margin-right: 20px; }
+.foot a { text-decoration: none; color: var(--sub); }
 .foot a:hover { color: var(--ink); text-decoration: underline; }
 .wordmark {
   height: 0.64em; margin-top: 30px; overflow: hidden; font: 700 clamp(44px, 15.6vw, 330px) / 0.86 var(--display); letter-spacing: -0.055em; text-align: center; white-space: nowrap; user-select: none; -webkit-user-select: none;
@@ -390,8 +420,36 @@ dialog::backdrop { background: none; }
   .fn { corner-shape: squircle; border-radius: 22px; }
 }
 
+/* ---------- the lane: with 3D on a wide page, text keeps left and the controller gets the right ---------- */
+.layer { margin-top: 16px; text-align: center; }
+@media (min-width: 1081px) {
+  .lane .sec > * { max-width: 57%; margin-left: 0; margin-right: auto; }
+  .lane .sec-head { margin-bottom: 28px; text-align: left; }
+  html.lane[lang='zh-Hans'] .sec-head h2 { translate: 0 0; }
+  .lane .bento { grid-template-columns: minmax(0, 1fr); }
+  .lane .bento .card { padding: 32px 34px; }
+  .lane .bento .c-voice, .lane .bento .c-scroll { grid-template-columns: minmax(0, 1fr); row-gap: 26px; min-height: 0; }
+  .lane .voice-rig { grid-template-columns: 132px minmax(0, 1fr); gap: 34px; }
+  .lane .l2 { height: 150px; border-radius: 60px 60px 22px 22px; }
+  .lane .l2 strong { font-size: 30px; }
+  .lane .c-switch .sub { margin-bottom: 20px; }
+  .lane .switcher, .lane .pads, .lane .sw-state { width: 100%; }
+  .lane .apps { max-width: 440px; margin-inline: auto; }
+  .lane .perks { grid-template-columns: 1fr 1fr; margin-top: 0; padding-top: 18px; }
+  .lane .scroll-rig { grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1.05fr); }
+  .lane .well { width: 150px; height: 150px; }
+  .lane .knob { width: 102px; height: 102px; }
+  .lane #ruler { height: 160px; }
+  .lane .shot { margin: -20px auto -18px 0; }
+  .lane .mods { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .lane .build { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .lane .after ol { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .lane .after li { padding-bottom: 0; }
+}
 /* ---------- responsive ---------- */
 @media (max-width: 1080px) {
+  .rail { display: none; }
+  .lane .boom { display: block; width: min(560px, 100%); aspect-ratio: 1.35; margin: 0 auto 18px; }
   .bento .c-voice, .bento .c-scroll { grid-template-columns: minmax(0, 1fr); row-gap: 30px; }
   .perks { margin-top: 0; }
   .build { grid-template-columns: minmax(0, 1fr); gap: 32px; }

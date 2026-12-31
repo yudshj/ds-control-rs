@@ -21,11 +21,26 @@
   var l; try { l = localStorage.getItem('ds-lang') } catch (e) {}
   if (l !== 'zh' && l !== 'en') l = /^zh/i.test(navigator.language || '') ? 'zh' : 'en'
   document.documentElement.lang = l === 'zh' ? 'zh-Hans' : 'en'
+  /* Reserve the lane for the 3D controller only where it can run: WebGPU, else WebGL 2. */
+  function can() { try { return navigator.gpu || document.createElement('canvas').getContext('webgl2') } catch (e) {} }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !(navigator.connection || {}).saveData && can()) document.documentElement.classList.add('lane')
 })()
+</script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/build/three.webgpu.js",
+    "three/webgpu": "./vendor/three/build/three.webgpu.js",
+    "three/tsl": "./vendor/three/build/three.tsl.js",
+    "three/addons/": "./vendor/three/addons/"
+  }
+}
 </script>
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
+<div class="glow" id="glow" aria-hidden="true"></div>
+<canvas class="scene" id="scene" aria-hidden="true"></canvas>
 <a class="skip" href="#main"><span lang="zh-Hans">跳到正文</span><span lang="en">Skip to content</span></a>
 
 <header class="top" id="header">
@@ -47,6 +62,7 @@
     <button class="menu" type="button" aria-controls="nav" aria-expanded="false" data-aria="菜单|Menu"><i></i><i></i></button>
   </div>
 </header>
+<nav class="rail" id="rail" data-aria="章节|Chapters"></nav>
 
 <main id="main">
 
@@ -116,6 +132,7 @@
         <button type="button" data-sw="cancel"><kbd>○</kbd><span lang="zh-Hans">取消</span><span lang="en">Cancel</span></button>
         <button type="button" data-sw="ok"><kbd>L1</kbd><span lang="zh-Hans">松开确认</span><span lang="en">Release</span></button>
       </div>
+      <p class="fine layer"><span lang="zh-Hans">L1 也是编辑层：✕ 复制 · ○ 粘贴 · □ 剪切 · △ 全选</span><span lang="en">L1 is an edit layer too: ✕ copy · ○ paste · □ cut · △ select all</span></p>
     </article>
 
     <article class="card c-trig" id="trig">
@@ -166,6 +183,7 @@
           <button type="button" data-cat="ptr" aria-pressed="false"><span lang="zh-Hans">指针与滚动</span><span lang="en">Pointer</span></button>
           <button type="button" data-cat="key" aria-pressed="false"><span lang="zh-Hans">键盘</span><span lang="en">Keyboard</span></button>
           <button type="button" data-cat="sys" aria-pressed="false"><span lang="zh-Hans">语音与系统</span><span lang="en">Voice &amp; system</span></button>
+          <button type="button" data-cat="l1" aria-pressed="false"><span lang="zh-Hans">L1 叠层</span><span lang="en">L1 layer</span></button>
         </div>
         <table class="keys" id="keys">
           <thead><tr><th><span lang="zh-Hans">按键</span><span lang="en">Input</span></th><th><span lang="zh-Hans">手势</span><span lang="en">Gesture</span></th><th><span lang="zh-Hans">默认动作</span><span lang="en">Default action</span></th><th><span lang="zh-Hans">说明</span><span lang="en">Notes</span></th></tr></thead>
@@ -176,6 +194,7 @@
     <details id="architecture">
       <summary><span lang="zh-Hans">给想拆开看的人</span><span lang="en">For those who open things up</span></summary>
       <div class="more-in">
+        <div class="boom" id="boom" aria-hidden="true"></div>
         <dl class="stats">
           <div><dt><span lang="zh-Hans">蓝牙链路间隔</span><span lang="en">Bluetooth link</span></dt><dd>7.5 <small>ms</small></dd></div>
           <div><dt><span lang="zh-Hans">稳态 CPU</span><span lang="en">Steady CPU</span></dt><dd>~2–3<small>%</small></dd></div>
@@ -242,7 +261,8 @@
   </div>
 </section>
 
-<section class="bye wrap">
+<section class="bye wrap" id="bye">
+  <div class="bye-spot" id="bye-spot" aria-hidden="true"></div>
   <h2><span lang="zh-Hans">手柄闲着也是闲着。</span><span lang="en">Your controller was just sitting there.</span></h2>
   <a class="btn btn-main" href="https://github.com/yudshj/ds-control-rs"><span lang="zh-Hans">GitHub 查看源码</span><span lang="en">View source on GitHub</span></a>
   <p class="fine">macOS 14+ · <span lang="zh-Hans">推荐 Apple Silicon</span><span lang="en">Apple Silicon recommended</span> · MIT</p>
@@ -252,6 +272,8 @@
 <footer>
   <div class="wrap foot">
     <p><a href="https://github.com/yudshj/ds-control-rs/blob/main/LICENSE">MIT License</a><a href="https://github.com/yudshj/ds-control-rs/blob/main/THIRD_PARTY_NOTICES.md"><span lang="zh-Hans">第三方声明</span><span lang="en">Third-party notices</span></a><a href="https://github.com/yudshj/ds-control-rs/issues"><span lang="zh-Hans">反馈问题</span><span lang="en">Report an issue</span></a></p>
+    <p><span lang="zh-Hans">3D 模型：<a href="https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936">Playstation 5 Dualsense</a>，作者 <a href="https://sketchfab.com/AHarmlessPotato">AHarmlessPotato</a>，<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。已修改：移除第三方品牌图形商标与文字标识，拆分为 24 个独立可动骨骼节点，并制作网页端动画与原创程序化磨砂贴图。</span><span lang="en">3D model: <a href="https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936">Playstation 5 Dualsense</a> by <a href="https://sketchfab.com/AHarmlessPotato">AHarmlessPotato</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Modified: third-party brand logos and wordmarks removed, split into 24 independently movable rig nodes, web animations and original procedural matte textures added.</span></p>
+    <p><span lang="zh-Hans">3D 渲染：<a href="https://threejs.org">Three.js</a>，© 2010–2026 three.js authors，<a href="vendor/three/LICENSE">MIT</a>。</span><span lang="en">3D rendering: <a href="https://threejs.org">Three.js</a>, © 2010–2026 three.js authors, <a href="vendor/three/LICENSE">MIT</a>.</span></p>
     <p><span lang="zh-Hans">独立开源项目，与 Sony 无关联。DualSense 与 PlayStation 是 Sony Interactive Entertainment 的商标。</span><span lang="en">An independent open-source project, not affiliated with Sony. DualSense and PlayStation are trademarks of Sony Interactive Entertainment.</span></p>
   </div>
   <div class="wordmark" aria-hidden="true">DS Control RS</div>
