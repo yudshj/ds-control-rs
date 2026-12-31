@@ -72,11 +72,13 @@ export type InputId =
 export type GestureKind = 'tap' | 'hold' | 'double_tap' | 'chord'
 export type HapticCue = 'tap_confirm' | 'scroll_tick' | 'mic_open' | 'mic_close' | 'profile_switch' | 'wall_click' | 'test_pulse'
 
+export type MouseButton = 'left' | 'right' | 'middle' | 'back' | 'forward'
+
 export type Action =
   | { kind: 'key_tap'; key: string; modifiers: string[] }
   | { kind: 'key_hold'; key: string; modifiers: string[] }
-  | { kind: 'mouse_click'; button: 'left' | 'right' | 'middle' }
-  | { kind: 'mouse_hold'; button: 'left' | 'right' | 'middle' }
+  | { kind: 'mouse_click'; button: MouseButton }
+  | { kind: 'mouse_hold'; button: MouseButton }
   | { kind: 'media'; key: 'play_pause' | 'next' | 'prev' | 'volume_up' | 'volume_down' | 'mute' }
   | { kind: 'toggle_desktop' }
   | { kind: 'toggle_mic' }

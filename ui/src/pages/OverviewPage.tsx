@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ArrowRight, AudioLines, Gamepad2 } from 'lucide-react'
+import { AppWindow, ArrowRight, AudioLines, Gamepad2, Mouse } from 'lucide-react'
 import { api, isTauriEnv } from '../lib/api'
-import type { HapticCue, InputId, LiveStatus } from '../lib/api'
+import type { Binding, HapticCue, InputId, LiveStatus } from '../lib/api'
 import { useT } from '../lib/i18n'
 import type { T } from '../lib/i18n'
-import { CUES, actionSummary, gestureName, inputName } from '../lib/inputs'
+import { CUES, actionSummary, actionText, gestureName, inputName, inputShortName, mouseButtonName } from '../lib/inputs'
 import { app, attempt, live, setDesktop, setMic } from '../lib/store'
 import { Controller, lightOf } from '../components/Controller'
 import { InputGlyph } from '../components/InputGlyph'
+import { KeyCombo } from '../components/KeyRecorder'
 import { LevelMeter } from '../components/LevelMeter'
 import { Button, Dot, Page, Switch, Tag, cx } from '../components/ui'
 
@@ -229,33 +230,92 @@ function editInput(input: InputId) {
   app.set({ route: 'bindings', editing: null, openBinding: found?.id ?? null })
 }
 
+/** More than this many bindings on one input open the panel instead of sharing a line. */
+const INLINE_LIMIT = 2
+/** Four rows of three; the pointer is busy hovering, so the panel can't rely on being scrolled. */
+const PANEL_LIMIT = 12
+
 function HoverLine({ id }: { id: InputId | null }) {
   const t = useT()
   const profiles = app.use((s) => s.profiles)
   const bindings = id ? profiles.global.bindings.filter((b) => b.input === id || b.chord_with === id) : []
+  const expanded = bindings.length > INLINE_LIMIT
+  const label = (b: Binding) =>
+    b.gesture === 'chord' && b.chord_with ? `${inputShortName(b.input, t)} + ${inputShortName(b.chord_with, t)}` : gestureName(b.gesture, t)
   return (
-    <div className="relative mt-2 flex h-11 items-center gap-2.5 border-t border-white/[0.055] bg-black/[0.14] px-4">
-      {!id ? (
-        <span className="truncate text-sm text-ink-3">
-          {isTauriEnv()
-            ? t('指向按键可查看它的作用，点按即可修改。', 'Point at a button to see what it does. Click to change it.')
-            : t('预览模式：按住按键模拟按下，双击前往修改。', 'Preview: press and hold to simulate a button, double-click to edit.')}
-        </span>
-      ) : (
-        <>
-          <InputGlyph id={id} />
-          <span className="shrink-0 font-medium">{inputName(id, t)}</span>
-          <ArrowRight className="size-3.5 shrink-0 text-ink-3" />
-          <span className="min-w-0 truncate text-ink-2">
-            {bindings.length === 0
-              ? t('未绑定', 'Not bound')
-              : bindings.map((b) => `${gestureName(b.gesture, t)}: ${actionSummary(b.action, t)}`).join(' · ')}
-          </span>
-          {bindings.some((b) => b.open_mic) && <Tag tone="ice"><AudioLines />{t('开麦', 'Mic')}</Tag>}
-        </>
+    <div className="relative mt-2 h-11 border-t border-white/[0.055] bg-black/[0.14]">
+      {id && expanded ? <HoverPanel id={id} bindings={bindings} /> : (
+        <div className="flex h-full items-center gap-2.5 px-4">
+          {!id ? (
+            <span className="truncate text-sm text-ink-3">
+              {isTauriEnv()
+                ? t('指向按键可查看它的作用，点按即可修改。', 'Point at a button to see what it does. Click to change it.')
+                : t('预览模式：按住按键模拟按下，双击前往修改。', 'Preview: press and hold to simulate a button, double-click to edit.')}
+            </span>
+          ) : (
+            <>
+              <InputGlyph id={id} />
+              <span className="shrink-0 font-medium">{inputName(id, t)}</span>
+              <ArrowRight className="size-3.5 shrink-0 text-ink-3" />
+              <span className="min-w-0 truncate text-ink-2">
+                {bindings.length === 0
+                  ? t('未绑定', 'Not bound')
+                  : bindings.map((b) => `${label(b)}: ${actionSummary(b.action, t)}`).join('  |  ')}
+              </span>
+              {bindings.some((b) => b.open_mic) && <Tag tone="ice"><AudioLines />{t('开麦', 'Mic')}</Tag>}
+            </>
+          )}
+        </div>
       )}
     </div>
   )
+}
+
+/** Grows upwards over the drawing, so the page keeps its height and L1 at the top stays in view. */
+function HoverPanel({ id, bindings }: { id: InputId; bindings: Binding[] }) {
+  const t = useT()
+  const hidden = bindings.length > PANEL_LIMIT ? bindings.length - PANEL_LIMIT + 1 : 0
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 border-t border-white/[0.09] bg-[#12151b]/[0.97] px-4 pt-2 pb-2.5 shadow-[0_-12px_28px_rgb(0_0_0/0.4)]">
+      <div className="mb-2 flex h-7 items-center gap-2.5">
+        <InputGlyph id={id} active />
+        <span className="font-medium">{inputName(id, t)}</span>
+        <span className="text-sm text-ink-3 tabular-nums">{t(`${bindings.length} 个绑定`, `${bindings.length} bindings`)}</span>
+        {bindings.some((b) => b.open_mic) && <Tag tone="ice"><AudioLines />{t('开麦', 'Mic')}</Tag>}
+      </div>
+      <div className="grid grid-cols-3 gap-x-4 gap-y-1.5">
+        {bindings.slice(0, bindings.length - hidden).map((b) => (
+          <div key={b.id} className="flex h-7 min-w-0 items-center gap-2 overflow-hidden">
+            {b.gesture === 'chord' && b.chord_with ? (
+              <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-ink-3">
+                {b.input === id ? <>+<InputGlyph id={b.chord_with} /></> : <><InputGlyph id={b.input} />+</>}
+              </span>
+            ) : (
+              <span className="shrink-0 text-sm text-ink-3">{gestureName(b.gesture, t)}</span>
+            )}
+            <HoverAction action={b.action} />
+          </div>
+        ))}
+        {hidden > 0 && <div className="flex h-7 items-center text-sm text-ink-3">{t(`另有 ${hidden} 个`, `${hidden} more`)}</div>}
+      </div>
+    </div>
+  )
+}
+
+function HoverAction({ action }: { action: Binding['action'] }) {
+  const t = useT()
+  switch (action.kind) {
+    case 'key_tap':
+    case 'key_hold':
+      return <KeyCombo keyName={action.key} modifiers={action.modifiers} />
+    case 'mouse_click':
+    case 'mouse_hold':
+      return <span className="flex min-w-0 items-center gap-1.5 text-sm text-ink-2"><Mouse className="size-3.5 shrink-0 text-ink-3" /><span className="truncate">{mouseButtonName(action.button, t)}</span></span>
+    case 'app_switcher':
+      return <span className="flex min-w-0 items-center gap-1.5 text-sm text-ink-2"><AppWindow className="size-3.5 shrink-0 text-[#c4b5fd]" /><span className="truncate">{t('切换应用', 'App switcher')}</span></span>
+    default:
+      return <span className="truncate text-sm text-ink-2">{actionText(action, t)}</span>
+  }
 }
 
 function Telemetry({ side }: { side: 'left' | 'right' }) {

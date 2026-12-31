@@ -180,7 +180,23 @@ struct GroupState {
 struct ChordState {
     primary_pressed: bool,
     partner_pressed: bool,
+    /// Previous tick's physical state of `partner`, before any D-pad axis lock masking.
+    /// Ordered chords fire on the partner's rising edge while the primary is held; a partner
+    /// that was already down before the primary never triggers the chord.
+    prev_partner: bool,
     active: bool,
+}
+
+/// Single-axis lock state for D-pad partners inside a chord.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum ChordDpadLock {
+    /// No D-pad direction is down.
+    #[default]
+    Idle,
+    /// One axis owns the chord until the whole D-pad is released.
+    Locked(InputId),
+    /// A diagonal start or leaving the locked axis; only a full D-pad release re-arms it.
+    Blocked,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -210,6 +226,9 @@ pub struct InputMapper {
     now_sec: f64,
     groups: HashMap<GroupKey, GroupState>,
     chords: HashMap<usize, ChordState>,
+    /// Single-axis lock for D-pad partners inside a chord: a diagonal start or leaving the
+    /// locked axis blocks D-pad chords until the whole D-pad is released.
+    chord_dpad_lock: ChordDpadLock,
     last_bindings: Option<Vec<Binding>>,
     app_switcher: Option<AppSwitcherState>,
     /// Previous physical state of every input tracked by the application switcher.
@@ -241,6 +260,7 @@ impl InputMapper {
             now_sec: 0.0,
             groups: HashMap::new(),
             chords: HashMap::new(),
+            chord_dpad_lock: ChordDpadLock::Idle,
             last_bindings: None,
             app_switcher: None,
             switcher_raw: HashMap::new(),
@@ -338,6 +358,7 @@ impl InputMapper {
     fn reset_runtime_state(&mut self) {
         self.groups.clear();
         self.chords.clear();
+        self.chord_dpad_lock = ChordDpadLock::Idle;
         self.app_switcher = None;
         self.switcher_raw.clear();
         self.touch = TouchState::default();
@@ -370,6 +391,8 @@ impl InputMapper {
             MouseButton::Left => 0,
             MouseButton::Right => 1,
             MouseButton::Middle => 2,
+            MouseButton::Back => 3,
+            MouseButton::Forward => 4,
         });
         for (button, _) in buttons {
             events.push(MapperEvent::MouseUp { button });
@@ -588,6 +611,39 @@ impl InputMapper {
         was_active
     }
 
+    /// Maintain the single-axis D-pad lock used by D-pad chord partners.
+    ///
+    /// The lock is acquired only when the D-pad starts from a single direction, and stays on
+    /// that direction while it remains held. A diagonal start locks the D-pad out entirely;
+    /// so does leaving the locked axis while another direction is still down. Only releasing
+    /// every D-pad direction returns the lock to [`ChordDpadLock::Idle`].
+    fn update_chord_dpad_lock(&mut self, state: &InputState) {
+        let active_dpads: Vec<InputId> = [
+            InputId::DpadUp,
+            InputId::DpadDown,
+            InputId::DpadLeft,
+            InputId::DpadRight,
+        ]
+        .into_iter()
+        .filter(|input| digital_active(*input, state))
+        .collect();
+        if active_dpads.is_empty() {
+            self.chord_dpad_lock = ChordDpadLock::Idle;
+            return;
+        }
+        self.chord_dpad_lock = match self.chord_dpad_lock {
+            ChordDpadLock::Idle if active_dpads.len() == 1 => {
+                ChordDpadLock::Locked(active_dpads[0])
+            }
+            ChordDpadLock::Idle => ChordDpadLock::Blocked,
+            ChordDpadLock::Locked(direction) if active_dpads.contains(&direction) => {
+                ChordDpadLock::Locked(direction)
+            }
+            ChordDpadLock::Locked(_) => ChordDpadLock::Blocked,
+            ChordDpadLock::Blocked => ChordDpadLock::Blocked,
+        };
+    }
+
     /// Run one tick of the state machine.
     ///
     /// `dt_sec` advances gesture timers and integrates pointer/scroll movement; negative or
@@ -616,6 +672,10 @@ impl InputMapper {
         let profile_switched = had_bindings && bindings_changed;
         let bindings = &profile.bindings;
         let desktop_at_start = self.desktop_enabled;
+
+        // The D-pad lock is physical and must be current before chords are evaluated (and
+        // before the switcher can own D-pad step keys).
+        self.update_chord_dpad_lock(state);
 
         // The application switcher is a transient modal layer: advance it first so its
         // chord inputs and step keys can be masked from the normal gesture engine this tick.
@@ -661,6 +721,7 @@ impl InputMapper {
         for (index, plan) in chord_plans.iter().enumerate() {
             let cs = &mut chord_states[index];
             let was_active = cs.active;
+            let partner_preheld = cs.prev_partner;
             let primary = if plan.primary.is_trigger() {
                 let value = analog_value(plan.primary, state);
                 let next = hysteresis(cs.primary_pressed, value, plan.primary_threshold);
@@ -677,23 +738,51 @@ impl InputMapper {
             } else {
                 digital_active(plan.partner, state)
             };
-            let both = primary && partner;
-            cs.active = both;
-            if both {
-                chord_active_inputs.insert(plan.primary);
-                chord_active_inputs.insert(plan.partner);
-            }
+            let is_dpad_partner = plan.partner.is_dpad();
+            let partner_eff = partner
+                && (!is_dpad_partner
+                    || self.chord_dpad_lock == ChordDpadLock::Locked(plan.partner));
+            let both = primary && partner_eff;
             let allow_during_switcher = bindings
                 .get(plan.binding_index)
                 .is_some_and(|binding| binding.action.is_toggle_desktop());
-            if switcher_blocking && !allow_during_switcher {
-                // Ordinary chords are masked while switching; their state still tracks the
-                // physical inputs so no stale transition fires once the switcher closes.
+            let masked =
+                !allow_during_switcher && (switcher_blocking || !self.desktop_enabled);
+            // Always remember the raw physical partner state, even while masked, so no stale
+            // rising edge survives a modal session or a desktop-control pause.
+            cs.prev_partner = partner;
+            if masked {
+                // Ordinary chords only track physical inputs while the switcher is open or
+                // desktop control is paused. They never become active, so a later release
+                // cannot emit an unmatched deactivation (for example releasing another
+                // binding's held Fn or mic hold).
+                cs.active = false;
+                if is_dpad_partner && primary && partner && !partner_preheld {
+                    chord_active_inputs.insert(plan.partner);
+                }
                 continue;
             }
-            if both && !was_active {
+            // Ordered activation: a chord starts on the partner's rising edge while the
+            // primary is down (or when both arrive on the same tick), and sustains only while
+            // both remain down. A pre-held partner never starts the chord.
+            let active = if was_active {
+                both
+            } else {
+                both && !partner_preheld
+            };
+            cs.active = active;
+            if active {
+                chord_active_inputs.insert(plan.primary);
+                chord_active_inputs.insert(plan.partner);
+            } else if is_dpad_partner && primary && partner && !partner_preheld {
+                // A D-pad direction held together with the chord's primary is owned by the
+                // chord layer even when the axis lock (or a diagonal start) masks its trigger.
+                // Suppressing it here stops ArrowUp/Down/Left/Right leaking to the base layer.
+                chord_active_inputs.insert(plan.partner);
+            }
+            if active && !was_active {
                 chord_changes.push((index, true));
-            } else if !both && was_active {
+            } else if !active && was_active {
                 chord_changes.push((index, false));
             }
         }
@@ -741,9 +830,11 @@ impl InputMapper {
         }
 
         // If a ToggleDesktop binding switched desktop control off during this tick, drop
-        // every non-ToggleDesktop group's stale gesture state before persisting it. Keeping
-        // raw_pressed (and blocking the group until its physical input is released) stops a
-        // key that is still held from firing an action when desktop control is restored.
+        // every non-ToggleDesktop group's stale gesture state and every non-ToggleDesktop
+        // chord's active flag before persisting them. Keeping raw_pressed (and blocking the
+        // group until its physical input is released) stops a key that is still held from
+        // firing an action when desktop control is restored; clearing chord `active` prevents
+        // a later release from firing an unmatched deactivation.
         if desktop_at_start && !self.desktop_enabled {
             for (plan, group) in plans.iter().zip(states.iter_mut()) {
                 if group_has_toggle_desktop(plan, bindings) {
@@ -754,6 +845,14 @@ impl InputMapper {
                 group.double_active = false;
                 group.waiting_double = false;
                 group.suppressed = group.raw_pressed;
+            }
+            for (plan, chord_state) in chord_plans.iter().zip(chord_states.iter_mut()) {
+                let allow_during_switcher = bindings
+                    .get(plan.binding_index)
+                    .is_some_and(|binding| binding.action.is_toggle_desktop());
+                if !allow_during_switcher {
+                    chord_state.active = false;
+                }
             }
         }
 
@@ -1534,6 +1633,19 @@ mod tests {
         crate::config::default_profile()
     }
 
+    /// Default profile with `L1 + ○` turned into a held `Fn` chord that also opens the mic.
+    fn profile_with_l1_circle_fn_hold() -> Profile {
+        let mut profile = default_profile_for_test();
+        let chord = profile
+            .bindings
+            .iter_mut()
+            .find(|binding| binding.id == "default-l1-circle-cut")
+            .expect("default L1 + Circle chord");
+        chord.action = Action::key_hold("Fn");
+        chord.open_mic = true;
+        profile
+    }
+
     #[test]
     fn r2_default_fires_return_and_wall_click_at_090_with_hysteresis() {
         let profile = default_profile_for_test();
@@ -1994,10 +2106,15 @@ mod tests {
         .with_threshold(0.5)]);
         let mut mapper = InputMapper::new();
         let mut state = rest();
+        // Below the primary threshold the chord cannot fire, even with the partner held.
         state.l2 = 0.49;
         state.buttons = cross;
         assert!(mapper.update(&state, &profile, 0.01).events.is_empty());
+        state.buttons = crate::protocol::Buttons::NONE;
+        // Raise the analog primary first: it waits for the partner's rising edge.
         state.l2 = 0.5;
+        assert!(mapper.update(&state, &profile, 0.01).events.is_empty());
+        state.buttons = cross;
         let out = mapper.update(&state, &profile, 0.01);
         assert!(out.events.contains(&MapperEvent::ToggleMic));
         assert!(out.binding_mic_toggle);
@@ -2008,6 +2125,662 @@ mod tests {
         state.l2 = 0.40;
         assert!(mapper.update(&state, &profile, 0.01).events.is_empty());
         assert!(mapper.update(&state, &profile, 0.01).binding_mic_toggle);
+    }
+
+    #[test]
+    fn ordered_l1_chords_fire_on_partner_edge_without_base_leaks() {
+        let profile = default_profile_for_test();
+        let l1 = crate::protocol::Buttons::L1;
+        let square = crate::protocol::Buttons::SQUARE;
+
+        // L1 then Square: copy fires on Square's rising edge, and Backspace never leaks.
+        let mut mapper = InputMapper::new();
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+        let out = press(&mut mapper, &profile, l1.union(square), 0.004);
+        assert_eq!(
+            out.events,
+            vec![
+                MapperEvent::Haptic(HapticCue::TapConfirm),
+                key_down("C", &["cmd"]),
+                key_up("C", &["cmd"]),
+            ]
+        );
+        assert_eq!(count_key_events(&out.events, "Backspace", true), 0);
+
+        // Release L1 first, then Square: the chord ends and Square stays suppressed until its
+        // physical release (no delayed Backspace).
+        assert!(press(&mut mapper, &profile, square, 0.004).events.is_empty());
+        assert!(press(&mut mapper, &profile, crate::protocol::Buttons::NONE, 0.004)
+            .events
+            .is_empty());
+
+        // Same-tick L1 + Square also fires copy and suppresses Backspace.
+        let mut mapper = InputMapper::new();
+        let out = press(&mut mapper, &profile, l1.union(square), 0.004);
+        assert_eq!(
+            out.events,
+            vec![
+                MapperEvent::Haptic(HapticCue::TapConfirm),
+                key_down("C", &["cmd"]),
+                key_up("C", &["cmd"]),
+            ]
+        );
+        assert_eq!(count_key_events(&out.events, "Backspace", true), 0);
+
+        // Square first, then L1: the partner was pre-held, so copy must not fire. Square's own
+        // base-layer Backspace still works normally.
+        let mut mapper = InputMapper::new();
+        let out = press(&mut mapper, &profile, square, 0.004);
+        assert_eq!(
+            out.events,
+            vec![
+                MapperEvent::Haptic(HapticCue::TapConfirm),
+                key_down("Backspace", &[]),
+                key_up("Backspace", &[]),
+            ]
+        );
+        let out = press(&mut mapper, &profile, l1.union(square), 0.004);
+        assert!(
+            out.events.is_empty(),
+            "pre-held Square must not trigger copy: {:?}",
+            out.events
+        );
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+        assert!(press(&mut mapper, &profile, crate::protocol::Buttons::NONE, 0.004)
+            .events
+            .is_empty());
+    }
+
+    #[test]
+    fn l1_chord_never_interrupts_preheld_drag_and_rolling_fires_both_commands() {
+        let profile = default_profile_for_test();
+        let l1 = crate::protocol::Buttons::L1;
+        let square = crate::protocol::Buttons::SQUARE;
+        let cross = crate::protocol::Buttons::CROSS;
+
+        // Cross drag is already active: touching L1 must neither release MouseDown(Left) nor
+        // fire paste.
+        let mut mapper = InputMapper::new();
+        let out = press(&mut mapper, &profile, cross, 0.004);
+        assert_eq!(
+            out.events,
+            vec![
+                MapperEvent::Haptic(HapticCue::TapConfirm),
+                MapperEvent::MouseDown {
+                    button: MouseButton::Left
+                },
+            ]
+        );
+        let mut held = rest();
+        held.buttons = cross.union(l1);
+        held.left_x = 1.0;
+        let out = mapper.update(&held, &profile, 0.1);
+        assert!(
+            out.events
+                .iter()
+                .any(|event| matches!(event, MapperEvent::MouseMove { .. })),
+            "drag must continue while L1 is touched: {:?}",
+            out.events
+        );
+        assert!(!out.events.iter().any(|event| matches!(event, MapperEvent::MouseUp { .. })));
+        assert!(!out.events.iter().any(|event| matches!(
+            event,
+            MapperEvent::KeyDown { .. } | MapperEvent::KeyUp { .. }
+        )));
+        // Steady L1+Cross still emits nothing: no paste and no MouseUp.
+        assert!(press(&mut mapper, &profile, cross.union(l1), 0.004)
+            .events
+            .is_empty());
+        // Release L1 first, then Cross: only the original left-button release appears.
+        assert!(press(&mut mapper, &profile, cross, 0.004).events.is_empty());
+        let out = press(&mut mapper, &profile, crate::protocol::Buttons::NONE, 0.004);
+        assert_eq!(
+            out.events,
+            vec![MapperEvent::MouseUp {
+                button: MouseButton::Left
+            }]
+        );
+
+        // Keep L1 held and roll Square -> Cross: copy then paste, with no Backspace and no
+        // leaked MouseDown(Left) from Cross's own hold binding.
+        let mut mapper = InputMapper::new();
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+        let out = press(&mut mapper, &profile, l1.union(square), 0.004);
+        assert_eq!(
+            out.events,
+            vec![
+                MapperEvent::Haptic(HapticCue::TapConfirm),
+                key_down("C", &["cmd"]),
+                key_up("C", &["cmd"]),
+            ]
+        );
+        let out = press(&mut mapper, &profile, l1.union(cross), 0.004);
+        assert_eq!(
+            out.events,
+            vec![
+                MapperEvent::Haptic(HapticCue::TapConfirm),
+                key_down("V", &["cmd"]),
+                key_up("V", &["cmd"]),
+            ],
+            "newly pressed Cross must trigger paste without releasing L1"
+        );
+        assert_eq!(count_key_events(&out.events, "Backspace", true), 0);
+        assert!(!out.events.iter().any(|event| matches!(
+            event,
+            MapperEvent::MouseDown { .. } | MapperEvent::MouseUp { .. }
+        )));
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+        assert!(press(&mut mapper, &profile, crate::protocol::Buttons::NONE, 0.004)
+            .events
+            .is_empty());
+    }
+
+    #[test]
+    fn chord_dpad_lock_keeps_single_axis_and_blocks_diagonal_actions() {
+        let profile = default_profile_for_test();
+        let l1 = crate::protocol::Buttons::L1;
+        let left = crate::protocol::Buttons::DPAD_LEFT;
+        let down = crate::protocol::Buttons::DPAD_DOWN;
+        let chord_leak = |events: &[MapperEvent]| {
+            events.iter().any(|event| match event {
+                MapperEvent::KeyDown { key, .. } | MapperEvent::KeyUp { key, .. } => {
+                    key.starts_with("Arrow") || key == "Z"
+                }
+                MapperEvent::MouseDown { button } | MapperEvent::MouseUp { button } => {
+                    matches!(button, MouseButton::Back | MouseButton::Forward)
+                }
+                _ => false,
+            })
+        };
+
+        // L1 + Left fires mouse Back; rolling to Left+Down then Down must not fire undo or
+        // leak any base-layer arrow key.
+        let mut mapper = InputMapper::new();
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+        let out = press(&mut mapper, &profile, l1.union(left), 0.004);
+        assert_eq!(
+            out.events,
+            vec![
+                MapperEvent::Haptic(HapticCue::TapConfirm),
+                MapperEvent::MouseDown {
+                    button: MouseButton::Back
+                },
+                MapperEvent::MouseUp {
+                    button: MouseButton::Back
+                },
+            ],
+            "L1 + Left must click mouse Back and never emit ArrowLeft"
+        );
+        let out = press(&mut mapper, &profile, l1.union(left).union(down), 0.004);
+        assert!(out.events.is_empty(), "Left+Down must not trigger or leak: {:?}", out.events);
+        assert!(!chord_leak(&out.events));
+        let out = press(&mut mapper, &profile, l1.union(down), 0.004);
+        assert!(out.events.is_empty(), "Down while locked to Left must not trigger: {:?}", out.events);
+        assert!(!chord_leak(&out.events));
+
+        // Releasing the whole D-pad re-arms the lock. A fresh Down with L1 still held triggers
+        // undo (⌘Z) and suppresses ArrowDown.
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+        let out = press(&mut mapper, &profile, l1.union(down), 0.004);
+        assert_eq!(
+            out.events,
+            vec![
+                MapperEvent::Haptic(HapticCue::TapConfirm),
+                key_down("Z", &["cmd"]),
+                key_up("Z", &["cmd"]),
+            ],
+            "fresh Down after full D-pad release must trigger undo"
+        );
+        assert_eq!(count_key_events(&out.events, "ArrowDown", true), 0);
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+        assert!(press(&mut mapper, &profile, crate::protocol::Buttons::NONE, 0.004)
+            .events
+            .is_empty());
+
+        // Starting directly with a diagonal (Left+Down) enters Blocked: nothing fires and
+        // neither ArrowLeft nor ArrowDown leaks to the base layer.
+        let mut mapper = InputMapper::new();
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+        let out = press(&mut mapper, &profile, l1.union(left).union(down), 0.004);
+        assert!(
+            out.events.is_empty(),
+            "diagonal start must not trigger chords or leak arrows: {:?}",
+            out.events
+        );
+        assert!(!chord_leak(&out.events));
+        let out = press(&mut mapper, &profile, l1.union(left).union(down), 0.004);
+        assert!(out.events.is_empty(), "held diagonal must stay silent: {:?}", out.events);
+
+        // Returning from the diagonal to a single direction does not suddenly fire; the lock
+        // only becomes usable after the whole D-pad is released and pressed fresh.
+        let out = press(&mut mapper, &profile, l1.union(down), 0.004);
+        assert!(out.events.is_empty(), "diagonal start must not fire on return to one axis: {:?}", out.events);
+        assert!(!chord_leak(&out.events));
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+        let out = press(&mut mapper, &profile, l1.union(down), 0.004);
+        assert_eq!(
+            out.events,
+            vec![
+                MapperEvent::Haptic(HapticCue::TapConfirm),
+                key_down("Z", &["cmd"]),
+                key_up("Z", &["cmd"]),
+            ]
+        );
+        assert_eq!(count_key_events(&out.events, "ArrowDown", true), 0);
+    }
+
+    #[test]
+    fn chord_dpad_lock_blocks_axis_rub_and_diagonal_reentry_until_full_release() {
+        let profile = default_profile_for_test();
+        let l1 = crate::protocol::Buttons::L1;
+        let left = crate::protocol::Buttons::DPAD_LEFT;
+        let down = crate::protocol::Buttons::DPAD_DOWN;
+        let back_click = vec![
+            MapperEvent::Haptic(HapticCue::TapConfirm),
+            MapperEvent::MouseDown {
+                button: MouseButton::Back,
+            },
+            MapperEvent::MouseUp {
+                button: MouseButton::Back,
+            },
+        ];
+        let undo = vec![
+            MapperEvent::Haptic(HapticCue::TapConfirm),
+            key_down("Z", &["cmd"]),
+            key_up("Z", &["cmd"]),
+        ];
+
+        // Path 1: ← → ←+↓ → ↓ → ←+↓. Leaving the locked Left axis leaves the lock Blocked;
+        // rubbing back across the diagonal must not re-trigger mouse Back.
+        let mut mapper = InputMapper::new();
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+        let out = press(&mut mapper, &profile, l1.union(left), 0.004);
+        assert_eq!(out.events, back_click);
+        for (buttons, label) in [
+            (l1.union(left).union(down), "←+↓"),
+            (l1.union(down), "↓"),
+            (l1.union(left).union(down), "←+↓ re-entry"),
+        ] {
+            let out = press(&mut mapper, &profile, buttons, 0.004);
+            assert!(
+                out.events.is_empty(),
+                "{label} must stay silent after leaving the locked axis: {:?}",
+                out.events
+            );
+        }
+        // Releasing every D-pad direction returns to Idle and re-arms a fresh Left press.
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+        let out = press(&mut mapper, &profile, l1.union(left), 0.004);
+        assert_eq!(out.events, back_click);
+
+        // Path 2: ←+↓ → ← → ←+↓ → ↓ → ←+↓. A diagonal start remains Blocked for the whole
+        // sequence, including after returning to a single axis, until all directions release.
+        let mut mapper = InputMapper::new();
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+        for (buttons, label) in [
+            (l1.union(left).union(down), "diagonal start"),
+            (l1.union(left), "← after diagonal"),
+            (l1.union(left).union(down), "←+↓"),
+            (l1.union(down), "↓"),
+            (l1.union(left).union(down), "←+↓ re-entry"),
+        ] {
+            let out = press(&mut mapper, &profile, buttons, 0.004);
+            assert!(out.events.is_empty(), "{label} must stay blocked: {:?}", out.events);
+        }
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+        let out = press(&mut mapper, &profile, l1.union(left), 0.004);
+        assert_eq!(out.events, back_click);
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+        let out = press(&mut mapper, &profile, l1.union(down), 0.004);
+        assert_eq!(out.events, undo);
+    }
+
+    #[test]
+    fn app_switcher_modal_priority_masks_all_l1_chord_actions() {
+        let profile = default_profile_for_test();
+        let l1 = crate::protocol::Buttons::L1;
+        let r1 = crate::protocol::Buttons::R1;
+        let square = crate::protocol::Buttons::SQUARE;
+        let circle = crate::protocol::Buttons::CIRCLE;
+        let left = crate::protocol::Buttons::DPAD_LEFT;
+        let right = crate::protocol::Buttons::DPAD_RIGHT;
+        let mut mapper = InputMapper::new();
+
+        press(&mut mapper, &profile, l1, 0.004);
+        let out = press(&mut mapper, &profile, l1.union(r1), 0.004);
+        assert!(mapper.is_app_switching());
+        assert!(out.events.contains(&key_down("Cmd", &[])));
+
+        // L1 + Square belongs to the switcher (previous app), not copy.
+        let out = press(&mut mapper, &profile, l1.union(square), 0.004);
+        assert_eq!(
+            out.events,
+            vec![
+                key_down("Tab", &["shift"]),
+                key_up("Tab", &["shift"]),
+                MapperEvent::Haptic(HapticCue::ScrollTick),
+            ]
+        );
+        assert_eq!(count_key_events(&out.events, "C", true), 0);
+        assert_eq!(count_key_events(&out.events, "Backspace", true), 0);
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+
+        // L1 + D-pad Left steps backward, not mouse Back (and not ArrowLeft).
+        let out = press(&mut mapper, &profile, l1.union(left), 0.004);
+        assert_eq!(
+            out.events,
+            vec![
+                key_down("Tab", &["shift"]),
+                key_up("Tab", &["shift"]),
+                MapperEvent::Haptic(HapticCue::ScrollTick),
+            ]
+        );
+        assert!(!out.events.iter().any(|event| matches!(
+            event,
+            MapperEvent::MouseDown { .. } | MapperEvent::MouseUp { .. }
+        )));
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+
+        // L1 + D-pad Right steps forward, not mouse Forward (and not ArrowRight).
+        let out = press(&mut mapper, &profile, l1.union(right), 0.004);
+        assert_eq!(
+            out.events,
+            vec![
+                key_down("Tab", &[]),
+                key_up("Tab", &[]),
+                MapperEvent::Haptic(HapticCue::ScrollTick),
+            ]
+        );
+        assert!(!out.events.iter().any(|event| matches!(
+            event,
+            MapperEvent::MouseDown { .. } | MapperEvent::MouseUp { .. }
+        )));
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+
+        // L1 + Circle cancels the switcher (Escape + Cmd↑), not cut (⌘X).
+        let out = press(&mut mapper, &profile, l1.union(circle), 0.004);
+        assert_eq!(
+            out.events,
+            vec![key_down("Escape", &[]), key_up("Escape", &[]), key_up("Cmd", &[])],
+            "Circle must cancel the switcher without firing its L1 cut chord"
+        );
+        assert_eq!(count_key_events(&out.events, "X", true), 0);
+        assert!(!mapper.is_app_switching());
+        assert!(press(&mut mapper, &profile, crate::protocol::Buttons::NONE, 0.004)
+            .events
+            .is_empty());
+    }
+
+    #[test]
+    fn app_switcher_masked_l1_circle_chord_never_releases_later_l2_hold() {
+        let profile = profile_with_l1_circle_fn_hold();
+        let l1 = crate::protocol::Buttons::L1;
+        let r1 = crate::protocol::Buttons::R1;
+        let circle = crate::protocol::Buttons::CIRCLE;
+        let mut mapper = InputMapper::new();
+
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+        let out = press(&mut mapper, &profile, l1.union(r1), 0.004);
+        assert!(mapper.is_app_switching());
+        assert!(out.events.contains(&key_down("Cmd", &[])));
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+
+        // Cancel inside the switcher: L1+Circle is masked and must never become active.
+        let out = press(&mut mapper, &profile, l1.union(circle), 0.004);
+        assert_eq!(
+            out.events,
+            vec![key_down("Escape", &[]), key_up("Escape", &[]), key_up("Cmd", &[])]
+        );
+        assert!(!mapper.is_app_switching());
+        assert_eq!(count_key_events(&out.events, "Fn", true), 0);
+        assert_eq!(count_key_events(&out.events, "Fn", false), 0);
+        assert!(!out.binding_mic_hold);
+
+        // Keep L1+Circle held and press L2: L2's Fn hold and mic hold start normally.
+        let mut state = rest();
+        state.l2 = 0.5;
+        state.buttons = l1.union(circle);
+        let out = mapper.update(&state, &profile, 0.004);
+        assert_eq!(
+            out.events,
+            vec![MapperEvent::Haptic(HapticCue::MicOpen), key_down("Fn", &[])]
+        );
+        assert!(out.binding_mic_hold);
+
+        // Releasing Circle while L1 and L2 stay held must not release L2's Fn / mic hold.
+        state.buttons = l1;
+        let out = mapper.update(&state, &profile, 0.004);
+        assert!(
+            out.events.is_empty(),
+            "releasing the masked L1+Circle chord must not release L2: {:?}",
+            out.events
+        );
+        assert!(out.binding_mic_hold);
+
+        // L1 release also leaves L2's Fn hold untouched.
+        state.buttons = crate::protocol::Buttons::NONE;
+        let out = mapper.update(&state, &profile, 0.004);
+        assert!(out.events.is_empty());
+        assert!(out.binding_mic_hold);
+
+        // Releasing L2 now emits exactly its own KeyUp(Fn) and clears the mic hold.
+        state.l2 = 0.0;
+        let out = mapper.update(&state, &profile, 0.004);
+        assert_eq!(out.events, vec![key_up("Fn", &[])]);
+        assert!(!out.binding_mic_hold);
+    }
+
+    #[test]
+    fn toggle_desktop_off_clears_chord_active_and_pause_masks_l1_circle() {
+        let profile = profile_with_l1_circle_fn_hold();
+        let l1 = crate::protocol::Buttons::L1;
+        let circle = crate::protocol::Buttons::CIRCLE;
+        let ps = crate::protocol::Buttons::PS;
+        let mut mapper = InputMapper::new();
+
+        // Activate L1 + Circle: Fn KeyHold and mic hold start.
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+        let out = press(&mut mapper, &profile, l1.union(circle), 0.004);
+        assert_eq!(
+            out.events,
+            vec![MapperEvent::Haptic(HapticCue::TapConfirm), key_down("Fn", &[])]
+        );
+        assert!(out.binding_mic_hold);
+
+        // Toggle desktop off while the chord is still held: its outputs release immediately.
+        let out = press(&mut mapper, &profile, l1.union(circle).union(ps), 0.004);
+        assert_eq!(
+            out.events,
+            vec![
+                MapperEvent::Haptic(HapticCue::ProfileSwitch),
+                MapperEvent::ToggleDesktop,
+                key_up("Fn", &[]),
+            ]
+        );
+        assert!(!out.desktop_enabled);
+        assert!(!out.binding_mic_hold);
+
+        // Keep the chord held across the pause; releasing and re-pressing PS restores desktop.
+        assert!(press(&mut mapper, &profile, l1.union(circle), 0.004).events.is_empty());
+        let out = press(&mut mapper, &profile, l1.union(circle).union(ps), 0.004);
+        assert_eq!(
+            out.events,
+            vec![
+                MapperEvent::Haptic(HapticCue::ProfileSwitch),
+                MapperEvent::ToggleDesktop,
+            ]
+        );
+        assert!(out.desktop_enabled);
+        assert!(press(&mut mapper, &profile, l1.union(circle), 0.004).events.is_empty());
+
+        // Hold L2 while the stale chord keys are still down, then release Circle: the paused
+        // chord must not activate/release and must not steal L2's Fn / mic hold.
+        let mut state = rest();
+        state.l2 = 0.5;
+        state.buttons = l1.union(circle);
+        let out = mapper.update(&state, &profile, 0.004);
+        assert_eq!(
+            out.events,
+            vec![MapperEvent::Haptic(HapticCue::MicOpen), key_down("Fn", &[])]
+        );
+        assert!(out.binding_mic_hold);
+        state.buttons = l1;
+        let out = mapper.update(&state, &profile, 0.004);
+        assert!(
+            out.events.is_empty(),
+            "stale paused chord must stay silent: {:?}",
+            out.events
+        );
+        assert!(out.binding_mic_hold);
+
+        // Releasing L2 releases only its own Fn and clears the mic hold.
+        state.buttons = crate::protocol::Buttons::NONE;
+        state.l2 = 0.0;
+        let out = mapper.update(&state, &profile, 0.004);
+        assert_eq!(out.events, vec![key_up("Fn", &[])]);
+        assert!(!out.binding_mic_hold);
+    }
+
+    #[test]
+    fn mouse_back_forward_release_order_and_base_dpad_ignore_chord_lock() {
+        let profile = default_profile_for_test();
+        let l1 = crate::protocol::Buttons::L1;
+        let left = crate::protocol::Buttons::DPAD_LEFT;
+        let right = crate::protocol::Buttons::DPAD_RIGHT;
+        let down = crate::protocol::Buttons::DPAD_DOWN;
+
+        // L1 + D-pad Left/Right click and release mouse Back/Forward without leaking arrows.
+        let mut mapper = InputMapper::new();
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+        let out = press(&mut mapper, &profile, l1.union(left), 0.004);
+        assert_eq!(
+            out.events,
+            vec![
+                MapperEvent::Haptic(HapticCue::TapConfirm),
+                MapperEvent::MouseDown {
+                    button: MouseButton::Back
+                },
+                MapperEvent::MouseUp {
+                    button: MouseButton::Back
+                },
+            ]
+        );
+        assert_eq!(count_key_events(&out.events, "ArrowLeft", true), 0);
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+        let out = press(&mut mapper, &profile, l1.union(right), 0.004);
+        assert_eq!(
+            out.events,
+            vec![
+                MapperEvent::Haptic(HapticCue::TapConfirm),
+                MapperEvent::MouseDown {
+                    button: MouseButton::Forward
+                },
+                MapperEvent::MouseUp {
+                    button: MouseButton::Forward
+                },
+            ]
+        );
+        assert_eq!(count_key_events(&out.events, "ArrowRight", true), 0);
+        assert!(press(&mut mapper, &profile, l1, 0.004).events.is_empty());
+        assert!(press(&mut mapper, &profile, crate::protocol::Buttons::NONE, 0.004)
+            .events
+            .is_empty());
+
+        // Held Back/Forward buttons are released through release_all in canonical order.
+        let held_profile = custom_profile(vec![
+            Binding::new(
+                InputId::Cross,
+                GestureKind::Hold,
+                Action::mouse_hold(MouseButton::Left),
+            ),
+            Binding::new(
+                InputId::Circle,
+                GestureKind::Hold,
+                Action::mouse_hold(MouseButton::Right),
+            ),
+            Binding::new(
+                InputId::Triangle,
+                GestureKind::Hold,
+                Action::mouse_hold(MouseButton::Middle),
+            ),
+            Binding::new(
+                InputId::Square,
+                GestureKind::Hold,
+                Action::mouse_hold(MouseButton::Back),
+            ),
+            Binding::new(
+                InputId::L3,
+                GestureKind::Hold,
+                Action::mouse_hold(MouseButton::Forward),
+            ),
+        ]);
+        let mut mapper = InputMapper::new();
+        let all_buttons = crate::protocol::Buttons::CROSS
+            .union(crate::protocol::Buttons::CIRCLE)
+            .union(crate::protocol::Buttons::TRIANGLE)
+            .union(crate::protocol::Buttons::SQUARE)
+            .union(crate::protocol::Buttons::L3);
+        let out = press(&mut mapper, &held_profile, all_buttons, 0.004);
+        for button in [
+            MouseButton::Left,
+            MouseButton::Right,
+            MouseButton::Middle,
+            MouseButton::Back,
+            MouseButton::Forward,
+        ] {
+            assert!(
+                out.events.contains(&MapperEvent::MouseDown { button }),
+                "missing MouseDown {button:?}: {:?}",
+                out.events
+            );
+        }
+        let released = mapper.release_all();
+        assert_eq!(
+            released,
+            vec![
+                MapperEvent::MouseUp {
+                    button: MouseButton::Left
+                },
+                MapperEvent::MouseUp {
+                    button: MouseButton::Right
+                },
+                MapperEvent::MouseUp {
+                    button: MouseButton::Middle
+                },
+                MapperEvent::MouseUp {
+                    button: MouseButton::Back
+                },
+                MapperEvent::MouseUp {
+                    button: MouseButton::Forward
+                },
+            ]
+        );
+        assert!(mapper.release_all().is_empty());
+
+        // Without L1, base-layer D-pad bindings ignore the chord axis lock entirely: rolling
+        // Left -> Left+Down -> Down emits Left then Down normally.
+        let mut mapper = InputMapper::new();
+        let out = press(&mut mapper, &profile, left, 0.004);
+        assert_eq!(
+            out.events,
+            vec![key_down("ArrowLeft", &[]), key_up("ArrowLeft", &[])]
+        );
+        let out = press(&mut mapper, &profile, left.union(down), 0.004);
+        assert_eq!(
+            out.events,
+            vec![key_down("ArrowDown", &[]), key_up("ArrowDown", &[])],
+            "base D-pad Down must fire even while the lock points at Left"
+        );
+        assert!(press(&mut mapper, &profile, down, 0.004).events.is_empty());
+        assert!(press(&mut mapper, &profile, crate::protocol::Buttons::NONE, 0.004)
+            .events
+            .is_empty());
+        let out = press(&mut mapper, &profile, down, 0.004);
+        assert_eq!(
+            out.events,
+            vec![key_down("ArrowDown", &[]), key_up("ArrowDown", &[])],
+            "a fresh base Down press works after the lock is cleared"
+        );
     }
 
     #[test]
@@ -2536,7 +3309,7 @@ mod tests {
     fn profile_resolution_defaults_do_not_interfere_with_custom_bindings() {
         let profiles = ProfilesConfig::default();
         let profile = profiles.global.clone();
-        assert_eq!(profile.bindings.len(), 16);
+        assert_eq!(profile.bindings.len(), 24);
         // A custom Profile with no bindings responds to no button.
         let mut mapper = InputMapper::new();
         let empty = custom_profile(vec![]);
@@ -2549,7 +3322,7 @@ mod tests {
             passthrough: false,
             override_profile: Some(profile.clone()),
         };
-        assert_eq!(app.override_profile.unwrap().bindings.len(), 16);
+        assert_eq!(app.override_profile.unwrap().bindings.len(), 24);
         // Trigger config helpers are reachable from the profile.
         assert_eq!(profile.left_trigger, TriggerEffectConfig::soft_damping());
     }

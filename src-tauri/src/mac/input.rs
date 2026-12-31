@@ -188,6 +188,10 @@ enum MouseButton {
     Left,
     Right,
     Middle,
+    /// Side button 4 / M4: browser "back".
+    Back,
+    /// Side button 5 / M5: browser "forward".
+    Forward,
 }
 
 impl MouseButton {
@@ -196,6 +200,8 @@ impl MouseButton {
             "left" | "l" => Some(Self::Left),
             "right" | "r" => Some(Self::Right),
             "middle" | "center" | "centre" | "m" => Some(Self::Middle),
+            "back" | "button4" | "m4" | "x1" => Some(Self::Back),
+            "forward" | "button5" | "m5" | "x2" => Some(Self::Forward),
             _ => None,
         }
     }
@@ -205,6 +211,8 @@ impl MouseButton {
             0 => Some(Self::Left),
             1 => Some(Self::Right),
             2 => Some(Self::Middle),
+            3 => Some(Self::Back),
+            4 => Some(Self::Forward),
             _ => None,
         }
     }
@@ -214,6 +222,20 @@ impl MouseButton {
             Self::Left => 0,
             Self::Right => 1,
             Self::Middle => 2,
+            Self::Back => 3,
+            Self::Forward => 4,
+        }
+    }
+
+    /// The `kCGMouseEventButtonNumber` value of the button: 0 for left, 1 for
+    /// right, 2 for middle, 3 for back (M4) and 4 for forward (M5).
+    fn button_number(self) -> i64 {
+        match self {
+            Self::Left => 0,
+            Self::Right => 1,
+            Self::Middle => 2,
+            Self::Back => 3,
+            Self::Forward => 4,
         }
     }
 }
@@ -295,9 +317,9 @@ mod macos {
         scroll_source: *mut c_void,
         pointer: CGPoint,
         held_keys: Vec<HeldKey>,
-        held_buttons: [bool; 3],
-        click_counts: [i64; 3],
-        last_button_down: [Option<Instant>; 3],
+        held_buttons: [bool; 5],
+        click_counts: [i64; 5],
+        last_button_down: [Option<Instant>; 5],
         /// Modifier flags of modifier keys currently held through `key_down`.
         current_flags: u64,
     }
@@ -389,9 +411,9 @@ mod macos {
                 scroll_source,
                 pointer: query_pointer(),
                 held_keys: Vec::new(),
-                held_buttons: [false; 3],
-                click_counts: [0; 3],
-                last_button_down: [None; 3],
+                held_buttons: [false; 5],
+                click_counts: [0; 5],
+                last_button_down: [None; 5],
                 current_flags: 0,
             }
         }
@@ -477,15 +499,24 @@ mod macos {
                 y: origin.y + dy,
             });
             self.pointer = target;
-            let (event_type, cg_button) = if self.held_buttons[MouseButton::Left.index()] {
-                (CGEventType::LeftMouseDragged, CGMouseButton::Left)
-            } else if self.held_buttons[MouseButton::Right.index()] {
-                (CGEventType::RightMouseDragged, CGMouseButton::Right)
-            } else if self.held_buttons[MouseButton::Middle.index()] {
-                (CGEventType::OtherMouseDragged, CGMouseButton::Center)
-            } else {
-                (CGEventType::MouseMoved, CGMouseButton::Left)
-            };
+            let (event_type, cg_button, other_button_number) =
+                if self.held_buttons[MouseButton::Left.index()] {
+                    (CGEventType::LeftMouseDragged, CGMouseButton::Left, None)
+                } else if self.held_buttons[MouseButton::Right.index()] {
+                    (CGEventType::RightMouseDragged, CGMouseButton::Right, None)
+                } else if let Some(active) =
+                    [MouseButton::Middle, MouseButton::Back, MouseButton::Forward]
+                        .into_iter()
+                        .find(|button| self.held_buttons[button.index()])
+                {
+                    (
+                        CGEventType::OtherMouseDragged,
+                        CGMouseButton::Center,
+                        Some(active.button_number()),
+                    )
+                } else {
+                    (CGEventType::MouseMoved, CGMouseButton::Left, None)
+                };
             let source = self
                 .source
                 .as_ref()
@@ -493,6 +524,9 @@ mod macos {
                 .clone();
             let event = CGEvent::new_mouse_event(source, event_type, target, cg_button)
                 .map_err(|_| "无法创建鼠标移动 CGEvent".to_string())?;
+            if let Some(button_number) = other_button_number {
+                event.set_integer_value_field(EventField::MOUSE_EVENT_BUTTON_NUMBER, button_number);
+            }
             let moved_x = target.x - origin.x;
             let moved_y = target.y - origin.y;
             event.set_integer_value_field(EventField::MOUSE_EVENT_DELTA_X, moved_x.round() as i64);
@@ -509,6 +543,12 @@ mod macos {
                 (MouseButton::Right, false) => (CGEventType::RightMouseUp, CGMouseButton::Right),
                 (MouseButton::Middle, true) => (CGEventType::OtherMouseDown, CGMouseButton::Center),
                 (MouseButton::Middle, false) => (CGEventType::OtherMouseUp, CGMouseButton::Center),
+                (MouseButton::Back, true) => (CGEventType::OtherMouseDown, CGMouseButton::Center),
+                (MouseButton::Back, false) => (CGEventType::OtherMouseUp, CGMouseButton::Center),
+                (MouseButton::Forward, true) => {
+                    (CGEventType::OtherMouseDown, CGMouseButton::Center)
+                }
+                (MouseButton::Forward, false) => (CGEventType::OtherMouseUp, CGMouseButton::Center),
             }
         }
 
@@ -527,6 +567,12 @@ mod macos {
                 .clone();
             let event = CGEvent::new_mouse_event(source, event_type, at, cg_button)
                 .map_err(|_| "无法创建鼠标按键 CGEvent".to_string())?;
+            if button.button_number() >= 2 {
+                event.set_integer_value_field(
+                    EventField::MOUSE_EVENT_BUTTON_NUMBER,
+                    button.button_number(),
+                );
+            }
             if clicks > 0 {
                 event.set_integer_value_field(EventField::MOUSE_EVENT_CLICK_STATE, clicks);
             }
@@ -614,7 +660,7 @@ mod macos {
             // cursor moved by the user or another device is not pulled back.
             let at = query_pointer();
             self.pointer = at;
-            for index in 0..3 {
+            for index in 0..5 {
                 if self.held_buttons[index] {
                     self.held_buttons[index] = false;
                     if let Some(button) = MouseButton::from_index(index) {
@@ -622,8 +668,8 @@ mod macos {
                     }
                 }
             }
-            self.click_counts = [0; 3];
-            self.last_button_down = [None; 3];
+            self.click_counts = [0; 5];
+            self.last_button_down = [None; 5];
         }
 
         pub(super) fn pointer_location(&self) -> (f64, f64) {
@@ -749,7 +795,7 @@ impl MacInputInjector {
     }
 
     /// Move the pointer by a relative amount in desktop points. Posts
-    /// `mouseMoved`, or `leftMouseDragged` while the left button is held, with
+    /// `mouseMoved`, or the matching dragged event while a button is held, with
     /// `mouseEventDeltaX/Y` set to the rounded movement.
     pub fn mouse_move(&mut self, dx: f64, dy: f64) -> Result<(), String> {
         #[cfg(target_os = "macos")]
@@ -763,8 +809,9 @@ impl MacInputInjector {
         }
     }
 
-    /// Press a mouse button: `left`, `right` or `middle`. Maintains the click
-    /// count so two presses within 500 ms become a double click.
+    /// Press a mouse button: `left`, `right`, `middle`, `back` or `forward`
+    /// (also accepting `button4`/`m4`/`x1` and `button5`/`m5`/`x2`). Maintains
+    /// the click count so two presses within 500 ms become a double click.
     pub fn mouse_down(&mut self, button: &str) -> Result<(), String> {
         #[cfg(target_os = "macos")]
         {
@@ -851,4 +898,52 @@ impl Default for MacInputInjector {
 #[cfg(not(target_os = "macos"))]
 fn unsupported() -> String {
     "输入注入仅在 macOS 上可用".to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::MouseButton;
+
+    #[test]
+    fn from_name_maps_side_button_aliases_case_insensitively() {
+        assert_eq!(MouseButton::from_name("left"), Some(MouseButton::Left));
+        assert_eq!(MouseButton::from_name("RIGHT"), Some(MouseButton::Right));
+        assert_eq!(MouseButton::from_name("Middle"), Some(MouseButton::Middle));
+
+        for name in ["back", "Back", "BUTTON4", "button4", "m4", "M4", "x1", "X1"] {
+            assert_eq!(
+                MouseButton::from_name(name),
+                Some(MouseButton::Back),
+                "{name}"
+            );
+        }
+        for name in [
+            "forward", "Forward", "BUTTON5", "button5", "m5", "M5", "x2", "X2",
+        ] {
+            assert_eq!(
+                MouseButton::from_name(name),
+                Some(MouseButton::Forward),
+                "{name}"
+            );
+        }
+        assert_eq!(MouseButton::from_name("button6"), None);
+        assert_eq!(MouseButton::from_name(""), None);
+    }
+
+    #[test]
+    fn index_and_button_number_follow_cg_mouse_button_order() {
+        let expected = [
+            (MouseButton::Left, 0usize, 0i64),
+            (MouseButton::Right, 1, 1),
+            (MouseButton::Middle, 2, 2),
+            (MouseButton::Back, 3, 3),
+            (MouseButton::Forward, 4, 4),
+        ];
+        for (button, index, number) in expected {
+            assert_eq!(button.index(), index);
+            assert_eq!(button.button_number(), number);
+            assert_eq!(MouseButton::from_index(index), Some(button));
+        }
+        assert_eq!(MouseButton::from_index(5), None);
+    }
 }

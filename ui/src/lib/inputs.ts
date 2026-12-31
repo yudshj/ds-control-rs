@@ -1,4 +1,4 @@
-import type { Action, Binding, GestureKind, HapticCue, InputId } from './api'
+import type { Action, Binding, GestureKind, HapticCue, InputId, MouseButton } from './api'
 import { keyLabel, modifierSymbol } from './keys'
 import type { T } from './i18n'
 
@@ -61,10 +61,13 @@ export const CUES: { value: HapticCue; label: Pair }[] = [
   { value: 'test_pulse', label: ['测试脉冲', 'Test pulse'] },
 ]
 
-export const MOUSE_BUTTONS: { value: 'left' | 'right' | 'middle'; label: Pair }[] = [
-  { value: 'left', label: ['左键', 'Left'] },
-  { value: 'right', label: ['右键', 'Right'] },
-  { value: 'middle', label: ['中键', 'Middle'] },
+/** `short` is for the segmented control, where all five must fit on one line. */
+export const MOUSE_BUTTONS: { value: MouseButton; label: Pair; short: Pair }[] = [
+  { value: 'left', label: ['左键', 'Left'], short: ['左键', 'Left'] },
+  { value: 'right', label: ['右键', 'Right'], short: ['右键', 'Right'] },
+  { value: 'middle', label: ['中键', 'Middle'], short: ['中键', 'Middle'] },
+  { value: 'back', label: ['后退 (M4)', 'Back (M4)'], short: ['后退', 'Back'] },
+  { value: 'forward', label: ['前进 (M5)', 'Forward (M5)'], short: ['前进', 'Fwd'] },
 ]
 
 export const MEDIA_KEYS: { value: Extract<Action, { kind: 'media' }>['key']; label: Pair }[] = [
@@ -85,6 +88,7 @@ export const inputName = (id: InputId, t: T) => t(...INPUT_NAMES[id])
 /** For use after a verb: “hold L3” rather than “hold left stick press”. */
 export const inputShortName = (id: InputId, t: T) =>
   id === 'l2' || id === 'r2' || id === 'l3' || id === 'r3' ? id.toUpperCase() : inputName(id, t)
+export const mouseButtonName = (button: MouseButton, t: T) => pick(MOUSE_BUTTONS, button, t)
 export const gestureName = (g: GestureKind, t: T) => pick(GESTURES, g, t)
 
 /** Everything in an action that is not a key combination. */
@@ -95,9 +99,9 @@ export function actionText(action: Action, t: T): string {
     case 'key_hold':
       return t('按住', 'Hold')
     case 'mouse_click':
-      return `${t('点击鼠标', 'Click mouse')} · ${pick(MOUSE_BUTTONS, action.button, t)}`
+      return `${t('点击鼠标', 'Click mouse')} · ${mouseButtonName(action.button, t)}`
     case 'mouse_hold':
-      return `${t('按住鼠标', 'Hold mouse')} · ${pick(MOUSE_BUTTONS, action.button, t)}`
+      return `${t('按住鼠标', 'Hold mouse')} · ${mouseButtonName(action.button, t)}`
     case 'media':
       return pick(MEDIA_KEYS, action.key, t)
     case 'toggle_desktop':
@@ -117,9 +121,9 @@ export function actionSummary(action: Action, t: T): string {
   return `${actionText(action, t)} ${keys}`
 }
 
-/** Two bindings with the same signature would both fire. */
+/** Two bindings with the same signature would both fire. Chords are ordered: L1 + □ is not □ + L1. */
 export const bindingSignature = (b: Binding) =>
-  b.gesture === 'chord' ? `chord:${[b.input, b.chord_with].sort().join('+')}` : `${b.gesture}:${b.input}`
+  b.gesture === 'chord' ? `chord:${b.input}+${b.chord_with}` : `${b.gesture}:${b.input}`
 
 /** Second input offered when a chord doesn't have one yet. */
 export const defaultPartner = (input: InputId): InputId => (input === 'r1' ? 'l1' : 'r1')

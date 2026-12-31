@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { AppWindow, ArrowRight, AudioLines, ChevronDown, CornerDownLeft, MicVocal, MicOff, Plus, TriangleAlert, Vibrate } from 'lucide-react'
+import { AppWindow, ArrowRight, AudioLines, ChevronDown, CornerDownLeft, Layers, MicVocal, MicOff, Plus, TriangleAlert, Vibrate } from 'lucide-react'
 import type { Binding, Profile } from '../lib/api'
-import { EFFECT_DEFAULTS } from '../lib/defaults'
+import { APP_SWITCHER_BINDING, EFFECT_DEFAULTS, L1_LAYER_BINDINGS } from '../lib/defaults'
 import { useT } from '../lib/i18n'
 import { ALL_INPUTS, CUES, actionText, bindingSignature, gestureName, inputName, isTrigger, newId } from '../lib/inputs'
 import { app, toast, updateProfile, useEditTarget } from '../lib/store'
@@ -17,10 +17,18 @@ const blank: Omit<Binding, 'id'> = {
 }
 
 /** Adds the binding, or replaces the one with the same input and gesture. */
-function upsert(p: Profile, binding: Binding): Binding[] {
+function upsert(p: Pick<Profile, 'bindings'>, binding: Binding): Binding[] {
   const signature = bindingSignature(binding)
   const at = p.bindings.findIndex((b) => bindingSignature(b) === signature)
   return at < 0 ? [binding, ...p.bindings] : p.bindings.map((b, i) => (i === at ? binding : b))
+}
+
+/** Adds the whole L1 layer in its listed order. An L1 + R1 chord that already exists is left alone. */
+function withL1Layer(p: Profile): Binding[] {
+  const hasSwitcher = p.bindings.some((b) => bindingSignature(b) === bindingSignature(APP_SWITCHER_BINDING))
+  const layer = hasSwitcher ? L1_LAYER_BINDINGS : [APP_SWITCHER_BINDING, ...L1_LAYER_BINDINGS]
+  // Fresh ids: a default binding may since have been moved to another input under its old id.
+  return layer.reduceRight((bindings, b) => upsert({ bindings }, { ...b, id: newId() }), p.bindings)
 }
 
 export function BindingsPage() {
@@ -44,6 +52,18 @@ export function BindingsPage() {
 
   const counts = new Map<string, number>()
   for (const b of profile.bindings) counts.set(bindingSignature(b), (counts.get(bindingSignature(b)) ?? 0) + 1)
+
+  const isChord = (b: Binding) => b.gesture === 'chord'
+  const groups = [
+    { id: 'base', title: t('基础键位', 'Base'), hint: undefined, bindings: profile.bindings.filter((b) => !isChord(b)) },
+    {
+      id: 'l1',
+      title: t('按住 L1 层', 'Hold L1'),
+      hint: t('按住 L1 触发编辑、导航与切应用，松开即退出。', 'Hold L1 to edit, navigate and switch apps. Release to leave.'),
+      bindings: profile.bindings.filter((b) => isChord(b) && b.input === 'l1'),
+    },
+    { id: 'chords', title: t('其他组合键', 'Other chords'), hint: undefined, bindings: profile.bindings.filter((b) => isChord(b) && b.input !== 'l1') },
+  ].filter((g) => g.bindings.length > 0)
 
   return (
     <Page
@@ -100,22 +120,29 @@ export function BindingsPage() {
           >
             <AppWindow className="text-[#c4b5fd]" />{t('L1 + R1 切换应用 (⌘+Tab)', 'L1 + R1 app switcher (⌘+Tab)')}
           </Button>
+          <Button onClick={() => applyTemplate((p) => ({ bindings: withL1Layer(p) }), 'L1 编辑与导航层', 'L1 Edit & Nav')}>
+            <Layers className="text-ice" />{t('L1 编辑与导航层', 'L1 Edit & Nav')}
+          </Button>
         </div>
 
-        <Card>
-          {profile.bindings.length === 0 && (
+        {groups.length === 0 && (
+          <Card>
             <div className="px-4 py-10 text-center text-ink-3">{t('还没有绑定。新建一个，或从上面的模板开始。', 'No bindings yet. Create one, or start from a template above.')}</div>
-          )}
-          {profile.bindings.map((b) => (
-            <BindingRow
-              key={b.id}
-              binding={b}
-              open={open === b.id && !locked}
-              duplicate={(counts.get(bindingSignature(b)) ?? 0) > 1}
-              onToggle={() => setOpen(open === b.id ? null : b.id)}
-            />
-          ))}
-        </Card>
+          </Card>
+        )}
+        {groups.map((g) => (
+          <Card key={g.id} title={g.title} hint={g.hint} trailing={<span className="text-sm text-ink-3 tabular-nums">{g.bindings.length}</span>}>
+            {g.bindings.map((b) => (
+              <BindingRow
+                key={b.id}
+                binding={b}
+                open={open === b.id && !locked}
+                duplicate={(counts.get(bindingSignature(b)) ?? 0) > 1}
+                onToggle={() => setOpen(open === b.id ? null : b.id)}
+              />
+            ))}
+          </Card>
+        ))}
       </fieldset>
     </Page>
   )

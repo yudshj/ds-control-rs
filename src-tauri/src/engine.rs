@@ -1481,6 +1481,8 @@ fn mouse_button_name(button: MouseButton) -> &'static str {
         MouseButton::Left => "left",
         MouseButton::Right => "right",
         MouseButton::Middle => "middle",
+        MouseButton::Back => "back",
+        MouseButton::Forward => "forward",
     }
 }
 

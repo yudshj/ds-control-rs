@@ -44,7 +44,22 @@ export const EFFECT_DEFAULTS: { [M in TriggerEffectConfig['mode']]: Extract<Trig
 function bind(id: string, input: InputId, gesture: GestureKind, action: Action, haptic: HapticCue | null = null, extra: Partial<Binding> = {}): Binding {
   return { id, input, chord_with: null, gesture, trigger_threshold: null, action, open_mic: false, haptic, ...extra }
 }
-const key = (name: string): Action => ({ kind: 'key_tap', key: name, modifiers: [] })
+const key = (name: string, ...modifiers: string[]): Action => ({ kind: 'key_tap', key: name, modifiers })
+const l1 = (id: string, chord_with: InputId, action: Action) => bind(id, 'l1', 'chord', action, 'tap_confirm', { chord_with })
+
+export const APP_SWITCHER_BINDING = bind('default-l1-r1-app-switcher', 'l1', 'chord', { kind: 'app_switcher' }, 'scroll_tick', { chord_with: 'r1' })
+
+/** Editing and navigation while L1 is held; also offered as a one-click template. */
+export const L1_LAYER_BINDINGS: Binding[] = [
+  l1('default-l1-square-copy', 'square', key('C', 'cmd')),
+  l1('default-l1-cross-paste', 'cross', key('V', 'cmd')),
+  l1('default-l1-circle-cut', 'circle', key('X', 'cmd')),
+  l1('default-l1-triangle-select-all', 'triangle', key('A', 'cmd')),
+  l1('default-l1-dpad-left-back', 'dpad_left', { kind: 'mouse_click', button: 'back' }),
+  l1('default-l1-dpad-right-forward', 'dpad_right', { kind: 'mouse_click', button: 'forward' }),
+  l1('default-l1-dpad-down-undo', 'dpad_down', key('Z', 'cmd')),
+  l1('default-l1-dpad-up-redo', 'dpad_up', key('Z', 'shift', 'cmd')),
+]
 
 /** Mirrors `default_bindings()` in ds-core; the browser preview starts from it. */
 export const DEFAULT_PROFILE: Profile = {
@@ -60,7 +75,8 @@ export const DEFAULT_PROFILE: Profile = {
     bind('default-square-backspace', 'square', 'tap', key('Backspace'), 'tap_confirm'),
     bind('default-triangle-space', 'triangle', 'tap', key('Space'), 'tap_confirm'),
     bind('default-r1-escape', 'r1', 'tap', key('Escape'), 'tap_confirm'),
-    bind('default-l1-r1-app-switcher', 'l1', 'chord', { kind: 'app_switcher' }, 'scroll_tick', { chord_with: 'r1' }),
+    APP_SWITCHER_BINDING,
+    ...L1_LAYER_BINDINGS,
     bind('default-dpad-up', 'dpad_up', 'tap', key('ArrowUp')),
     bind('default-dpad-down', 'dpad_down', 'tap', key('ArrowDown')),
     bind('default-dpad-left', 'dpad_left', 'tap', key('ArrowLeft')),

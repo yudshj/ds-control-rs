@@ -252,6 +252,11 @@ impl InputId {
         matches!(self, Self::TouchpadLeft | Self::TouchpadRight)
     }
 
+    /// Whether this input is one of the four D-pad directions.
+    pub const fn is_dpad(self) -> bool {
+        matches!(self, Self::DpadUp | Self::DpadDown | Self::DpadLeft | Self::DpadRight)
+    }
+
     /// Stable snake_case name (the same spelling used in JSON).
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -321,6 +326,26 @@ pub enum MouseButton {
     Right,
     #[serde(alias = "Middle")]
     Middle,
+    #[serde(
+        alias = "Back",
+        alias = "button4",
+        alias = "Button4",
+        alias = "m4",
+        alias = "M4",
+        alias = "x1",
+        alias = "X1"
+    )]
+    Back,
+    #[serde(
+        alias = "Forward",
+        alias = "button5",
+        alias = "Button5",
+        alias = "m5",
+        alias = "M5",
+        alias = "x2",
+        alias = "X2"
+    )]
+    Forward,
 }
 
 /// Media keys emitted by [`Action::Media`].
@@ -792,6 +817,9 @@ pub fn default_preferences() -> Preferences {
 /// - L1 + R1 chord -> transient application switcher (⌘+Tab; L1 holds Cmd, R1 steps, see
 ///   [`Action::AppSwitcher`]); L1 has no single-key binding so it is a conflict-free left-hand
 ///   modifier;
+/// - L1 transient edit/navigation combos (all with the `TapConfirm` cue): Square copy (`⌘C`),
+///   Cross paste (`⌘V`), Circle cut (`⌘X`), Triangle select all (`⌘A`), D-pad left mouse Back,
+///   D-pad right mouse Forward, D-pad down undo (`⌘Z`), D-pad up redo (`⇧⌘Z`);
 /// - Circle right click, Square Backspace, Triangle Space, R1 Escape;
 /// - D-pad arrows; touchpad left/right halves click left/right;
 /// - Mute toggles the mic; PS hold toggles desktop control.
@@ -832,6 +860,80 @@ pub fn default_bindings() -> Vec<Binding> {
         Binding::chord(InputId::L1, InputId::R1, Action::AppSwitcher)
             .with_id("default-l1-r1-app-switcher")
             .with_haptic(HapticCue::ScrollTick),
+        Binding::chord(
+            InputId::L1,
+            InputId::Square,
+            Action::KeyTap {
+                key: "C".into(),
+                modifiers: vec!["cmd".into()],
+            },
+        )
+        .with_id("default-l1-square-copy")
+        .with_haptic(HapticCue::TapConfirm),
+        Binding::chord(
+            InputId::L1,
+            InputId::Cross,
+            Action::KeyTap {
+                key: "V".into(),
+                modifiers: vec!["cmd".into()],
+            },
+        )
+        .with_id("default-l1-cross-paste")
+        .with_haptic(HapticCue::TapConfirm),
+        Binding::chord(
+            InputId::L1,
+            InputId::Circle,
+            Action::KeyTap {
+                key: "X".into(),
+                modifiers: vec!["cmd".into()],
+            },
+        )
+        .with_id("default-l1-circle-cut")
+        .with_haptic(HapticCue::TapConfirm),
+        Binding::chord(
+            InputId::L1,
+            InputId::Triangle,
+            Action::KeyTap {
+                key: "A".into(),
+                modifiers: vec!["cmd".into()],
+            },
+        )
+        .with_id("default-l1-triangle-select-all")
+        .with_haptic(HapticCue::TapConfirm),
+        Binding::chord(
+            InputId::L1,
+            InputId::DpadLeft,
+            Action::mouse_click(MouseButton::Back),
+        )
+        .with_id("default-l1-dpad-left-back")
+        .with_haptic(HapticCue::TapConfirm),
+        Binding::chord(
+            InputId::L1,
+            InputId::DpadRight,
+            Action::mouse_click(MouseButton::Forward),
+        )
+        .with_id("default-l1-dpad-right-forward")
+        .with_haptic(HapticCue::TapConfirm),
+        Binding::chord(
+            InputId::L1,
+            InputId::DpadDown,
+            Action::KeyTap {
+                key: "Z".into(),
+                modifiers: vec!["cmd".into()],
+            },
+        )
+        .with_id("default-l1-dpad-down-undo")
+        .with_haptic(HapticCue::TapConfirm),
+        Binding::chord(
+            InputId::L1,
+            InputId::DpadUp,
+            Action::KeyTap {
+                key: "Z".into(),
+                modifiers: vec!["shift".into(), "cmd".into()],
+            },
+        )
+        .with_id("default-l1-dpad-up-redo")
+        .with_haptic(HapticCue::TapConfirm),
         Binding::new(InputId::DpadUp, GestureKind::Tap, Action::key_tap("ArrowUp"))
             .with_id("default-dpad-up"),
         Binding::new(InputId::DpadDown, GestureKind::Tap, Action::key_tap("ArrowDown"))
@@ -1023,6 +1125,14 @@ mod tests {
                 "default-triangle-space",
                 "default-r1-escape",
                 "default-l1-r1-app-switcher",
+                "default-l1-square-copy",
+                "default-l1-cross-paste",
+                "default-l1-circle-cut",
+                "default-l1-triangle-select-all",
+                "default-l1-dpad-left-back",
+                "default-l1-dpad-right-forward",
+                "default-l1-dpad-down-undo",
+                "default-l1-dpad-up-redo",
                 "default-dpad-up",
                 "default-dpad-down",
                 "default-dpad-left",
@@ -1076,8 +1186,8 @@ mod tests {
             find(InputId::Triangle, GestureKind::Tap).action,
             Action::KeyTap { key: "Space".into(), modifiers: vec![] }
         );
-        // L1 is completely free of single-key bindings: it only participates in the
-        // L1+R1 application-switcher chord as the held Cmd modifier.
+        // L1 is completely free of single-key bindings: it only participates in chords as
+        // the held modifier (the app switcher and the transient edit/navigation layer).
         assert!(
             !profile
                 .bindings
@@ -1096,6 +1206,94 @@ mod tests {
         assert_eq!(switcher.haptic, Some(HapticCue::ScrollTick));
         assert!(!switcher.open_mic);
         assert_eq!(switcher.trigger_threshold, None);
+
+        let l1_chords: &[(&str, InputId, Action)] = &[
+            (
+                "default-l1-square-copy",
+                InputId::Square,
+                Action::KeyTap {
+                    key: "C".into(),
+                    modifiers: vec!["cmd".into()],
+                },
+            ),
+            (
+                "default-l1-cross-paste",
+                InputId::Cross,
+                Action::KeyTap {
+                    key: "V".into(),
+                    modifiers: vec!["cmd".into()],
+                },
+            ),
+            (
+                "default-l1-circle-cut",
+                InputId::Circle,
+                Action::KeyTap {
+                    key: "X".into(),
+                    modifiers: vec!["cmd".into()],
+                },
+            ),
+            (
+                "default-l1-triangle-select-all",
+                InputId::Triangle,
+                Action::KeyTap {
+                    key: "A".into(),
+                    modifiers: vec!["cmd".into()],
+                },
+            ),
+            (
+                "default-l1-dpad-left-back",
+                InputId::DpadLeft,
+                Action::MouseClick {
+                    button: MouseButton::Back,
+                },
+            ),
+            (
+                "default-l1-dpad-right-forward",
+                InputId::DpadRight,
+                Action::MouseClick {
+                    button: MouseButton::Forward,
+                },
+            ),
+            (
+                "default-l1-dpad-down-undo",
+                InputId::DpadDown,
+                Action::KeyTap {
+                    key: "Z".into(),
+                    modifiers: vec!["cmd".into()],
+                },
+            ),
+            (
+                "default-l1-dpad-up-redo",
+                InputId::DpadUp,
+                Action::KeyTap {
+                    key: "Z".into(),
+                    modifiers: vec!["shift".into(), "cmd".into()],
+                },
+            ),
+        ];
+        for (id, partner, action) in l1_chords {
+            let binding = profile
+                .bindings
+                .iter()
+                .find(|binding| binding.id == *id)
+                .unwrap_or_else(|| panic!("missing default binding {id}"));
+            assert_eq!(binding.input, InputId::L1);
+            assert_eq!(binding.gesture, GestureKind::Chord);
+            assert_eq!(binding.chord_with, Some(*partner));
+            assert_eq!(&binding.action, action);
+            assert_eq!(binding.haptic, Some(HapticCue::TapConfirm));
+            assert!(!binding.open_mic);
+            assert_eq!(binding.trigger_threshold, None);
+        }
+        assert_eq!(
+            profile
+                .bindings
+                .iter()
+                .filter(|binding| binding.input == InputId::L1 && binding.gesture == GestureKind::Chord)
+                .count(),
+            9,
+            "L1 carries the app switcher plus eight transient edit/navigation chords"
+        );
         assert_eq!(
             find(InputId::R1, GestureKind::Tap).action,
             Action::KeyTap { key: "Escape".into(), modifiers: vec![] }
@@ -1282,7 +1480,39 @@ mod tests {
         assert_eq!(serde_json::to_string(&MouseButton::Left).unwrap(), "\"left\"");
         assert_eq!(serde_json::to_string(&MouseButton::Right).unwrap(), "\"right\"");
         assert_eq!(serde_json::to_string(&MouseButton::Middle).unwrap(), "\"middle\"");
+        assert_eq!(serde_json::to_string(&MouseButton::Back).unwrap(), "\"back\"");
+        assert_eq!(serde_json::to_string(&MouseButton::Forward).unwrap(), "\"forward\"");
         assert_eq!(serde_json::from_str::<MouseButton>("\"Right\"").unwrap(), MouseButton::Right);
+        assert_eq!(serde_json::from_str::<MouseButton>("\"back\"").unwrap(), MouseButton::Back);
+        assert_eq!(serde_json::from_str::<MouseButton>("\"forward\"").unwrap(), MouseButton::Forward);
+        for alias in ["Back", "button4", "Button4", "m4", "M4", "x1", "X1"] {
+            assert_eq!(
+                serde_json::from_str::<MouseButton>(&format!("\"{alias}\"")).unwrap(),
+                MouseButton::Back,
+                "alias {alias}"
+            );
+        }
+        for alias in ["Forward", "button5", "Button5", "m5", "M5", "x2", "X2"] {
+            assert_eq!(
+                serde_json::from_str::<MouseButton>(&format!("\"{alias}\"")).unwrap(),
+                MouseButton::Forward,
+                "alias {alias}"
+            );
+        }
+        let back_action: Action = serde_json::from_str(r#"{"kind":"mouse_click","button":"x1"}"#).unwrap();
+        assert_eq!(
+            back_action,
+            Action::MouseClick {
+                button: MouseButton::Back
+            }
+        );
+        let forward_action: Action = serde_json::from_str(r#"{"kind":"mouse_hold","button":"button5"}"#).unwrap();
+        assert_eq!(
+            forward_action,
+            Action::MouseHold {
+                button: MouseButton::Forward
+            }
+        );
         for (gesture, expected) in [
             (GestureKind::Tap, "tap"),
             (GestureKind::Hold, "hold"),

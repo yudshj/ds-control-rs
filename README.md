@@ -55,6 +55,7 @@
   - All 25 DualSense & DualSense Edge inputs (including analog `L2`/`R2` thresholds with hysteresis) support `Tap`, `Hold`, `Double-Tap`, and `Chord`.
   - Per-app profiles with automatic **Game Passthrough** (releases `seize` and turns off custom triggers when switching to games).
   - **Transient `L1 + R1` App Switcher**: hold `L1` and tap `R1` to open macOS `⌘ + Tab` with zero delay; release `L1` immediately to quick-swap, or keep holding `L1` and tap `R1`/`→` (next), `←`/`□` (previous `⇧+Tab`), `○` (`Esc` cancel).
+  - **Transient `L1` Edit & Navigation Layer**: hold `L1` to enter, release to leave. Copy / paste / cut / select all on the face buttons, back / forward / undo / redo on the D-pad. Chords are ordered, so `L1 + □` and `□ + L1` are separate bindings.
 - **Clean Tauri 2 Interface**
   - 5 focused views (*Overview*, *Bindings*, *Feel & Light*, *Audio & Mic*, *Settings*), live DualSense SVG visualizer with ambient lightbar glow, standalone modifier buttons (`Fn`/`Cmd`/`Shift`/`Alt`/`Ctrl`), independent `preferences.json` / `profiles.json` storage, and instant English / 简体中文 switching.
 
@@ -81,10 +82,22 @@
 | `△ (Triangle)` | Tap | `Space` | — |
 | `R1` | Tap | `Escape` | — |
 | `L1 + R1` | Chord | **App Switcher (`⌘ + Tab`)** | Hold `L1`, tap `R1`/`→` next, `←`/`□` prev, `○` cancel |
+| `L1 + □` | Chord | Copy (`⌘C`) | L1 layer |
+| `L1 + ✕` | Chord | Paste (`⌘V`) | L1 layer |
+| `L1 + ○` | Chord | Cut (`⌘X`) | L1 layer |
+| `L1 + △` | Chord | Select All (`⌘A`) | L1 layer |
+| `L1 + D-Pad ←` | Chord | Mouse Back (`M4`) | L1 layer |
+| `L1 + D-Pad →` | Chord | Mouse Forward (`M5`) | L1 layer |
+| `L1 + D-Pad ↓` | Chord | Undo (`⌘Z`) | L1 layer |
+| `L1 + D-Pad ↑` | Chord | Redo (`⇧⌘Z`) | L1 layer |
 | `D-Pad` | Tap | Arrow Keys | — |
 | `Touchpad L / R` | Tap | Left / Right Mouse Click | Single-finger glide moves cursor |
 | `Mute` | Tap | Toggle Mic | Syncs with controller Mic LED |
 | `PS` | Hold | Toggle Desktop Control | Always reachable even while paused |
+
+**L1 layer**: hold `L1` first, then press the second button; release `L1` to leave the layer. `L1` does nothing on its own. The D-pad is limited to a single axis in this layer, so a diagonal press cannot fire two actions at once.
+
+Upgrading with an existing configuration? Add the whole layer with **Bindings → Templates → L1 Edit & Nav**.
 
 </details>
 

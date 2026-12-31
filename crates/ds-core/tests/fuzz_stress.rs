@@ -3455,10 +3455,12 @@ fn pick_modifiers(rng: &mut Rng) -> Vec<String> {
 }
 
 fn pick_mouse_button(rng: &mut Rng) -> MouseButton {
-    match rng.usize(3) {
+    match rng.usize(5) {
         0 => MouseButton::Left,
         1 => MouseButton::Right,
-        _ => MouseButton::Middle,
+        2 => MouseButton::Middle,
+        3 => MouseButton::Back,
+        _ => MouseButton::Forward,
     }
 }
 

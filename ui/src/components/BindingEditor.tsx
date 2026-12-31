@@ -109,16 +109,18 @@ export function BindingEditor({ binding, onChange, onDelete, onDone }: {
             }
           />
           {binding.gesture === 'chord' && (
-            <>
-              <span className="text-sm text-ink-3">{t('同时按下', 'together with')}</span>
-              <Select label={t('组合键', 'Second input')} value={binding.chord_with ?? ''} onChange={(v) => patch({ chord_with: v as InputId })} className="w-[160px]">
+            // Kept on one line, so the order always reads “held input, then pressed input”.
+            <div className="flex items-center gap-2 whitespace-nowrap">
+              <Keycap>{inputShortName(binding.input, t)}</Keycap>
+              <span className="text-sm text-ink-3">{t('按住后点按', 'then press')}</span>
+              <Select label={t('按住后点按的键', 'Input pressed second')} value={binding.chord_with ?? ''} onChange={(v) => patch({ chord_with: v as InputId })} className="w-[160px]">
                 {INPUT_GROUPS.map((g) => (
                   <optgroup key={g.title[1]} label={t(...g.title)}>
                     {g.ids.filter((id) => id !== binding.input).map((id) => <option key={id} value={id}>{inputName(id, t)}</option>)}
                   </optgroup>
                 ))}
               </Select>
-            </>
+            </div>
           )}
         </div>
       </Line>
@@ -162,7 +164,7 @@ export function BindingEditor({ binding, onChange, onDelete, onDone }: {
           )}
           {(action.kind === 'mouse_click' || action.kind === 'mouse_hold') && (
             <div className="flex flex-wrap gap-2">
-              <Segmented label={t('鼠标按键', 'Mouse button')} value={action.button} options={MOUSE_BUTTONS.map((b) => ({ value: b.value, label: t(...b.label) }))} onChange={(button) => patch({ action: { ...action, button } })} />
+              <Segmented label={t('鼠标按键', 'Mouse button')} value={action.button} options={MOUSE_BUTTONS.map((b) => ({ value: b.value, label: t(...b.short) }))} onChange={(button) => patch({ action: { ...action, button } })} />
               <Segmented
                 label={t('按键方式', 'Button behaviour')}
                 value={action.kind}
