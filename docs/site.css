@@ -175,8 +175,8 @@ html[lang='zh-Hans'] h1, html[lang='zh-Hans'] .sec-head h2, html[lang='zh-Hans']
 .talk .tk .ledg { fill: url(#ts-led); stroke: none; }
 .talk .tk .poem { fill: url(#ts-w); }
 .talk .tk .halo { filter: blur(8px); opacity: 0.58; fill: #62b8ff; pointer-events: none; }
-.talk .tk.zh .poem { font: 400 26px/1 'Songti SC', 'STSong', 'Noto Serif SC', serif; letter-spacing: 5.5px; }
-.talk .tk.en .poem { font: italic 400 25px/1 Baskerville, 'Libre Baskerville', Georgia, serif; letter-spacing: 0.5px; }
+.talk .tk.zh .poem { font: 500 25px/1 var(--display); letter-spacing: 2.5px; }
+.talk .tk.en .poem { font: 500 23px/1 var(--display); letter-spacing: 0.4px; }
 .talk .tk.SM .k1 { --w: 1.2; }
 .talk .tk.SM .k2 { --w: 0.8; opacity: 0.6; }
 .talk .tk.SM .lampg { --w: 3.5; }

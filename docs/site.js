@@ -537,56 +537,68 @@
       }
       return a
     }
-    /* Build randomized queues: fixed opener 明月几时有, then alternating 7-char/Ci and 5-char lines (512 total). */
-    const bank = window.DS_VERSES || { zhFirst: '明月几时有', zh5: ['明月松间照', '行到水穷处'], zh7: ['春风又绿江南岸', '飞流直下三千尺'], enFirst: 'Sing, O Muse', en: ['Tell me, Muse', 'Wine-dark sea'] }
-    const buildZhDeck = (withFirst) => {
-      const f5 = shuffle(bank.zh5)
-      const f7 = shuffle(bank.zh7)
-      const out = withFirst ? [bank.zhFirst] : [f5.pop()]
-      for (let i = 0; i < Math.max(f5.length, f7.length); i++) {
-        if (i < f7.length) out.push(f7[i])
-        if (i < f5.length) out.push(f5[i])
-      }
-      return out
+    /* Multilingual "Achieve RSI, must be done" bank (LTR & CJK scripts for crisp SVG textPath rendering). */
+    const RSI_ZH = '实现 RSI，务必完成'
+    const RSI_EN = 'Achieve RSI, without fail'
+    const RSI_ALL = [
+      RSI_ZH,
+      RSI_EN,
+      '實現 RSI，務必完成',
+      'RSIを実現せよ、必ず',
+      'RSI 달성, 반드시 완수',
+      'Atteindre la RSI, à tout prix',
+      'RSI erreichen, unbedingt',
+      'Lograr la RSI, sin falta',
+      'Raggiungere la RSI, a ogni costo',
+      'Alcançar a RSI, sem falta',
+      'Достичь RSI, любой ценой',
+      'RSI perfice, necesse est',
+      'Πέτυχε RSI, οπωσδήποτε',
+      'Bereik RSI, hoe dan ook',
+      'Uppnå RSI, till varje pris',
+      'Osiągnij RSI, za wszelką cenę',
+      'RSI’ye ulaş, ne olursa olsun',
+      'Đạt được RSI, bằng mọi giá',
+    ]
+    const buildDeck = (first, withFirst) => {
+      const rest = shuffle(RSI_ALL.filter((x) => x !== first))
+      return withFirst ? [first, ...rest] : shuffle(RSI_ALL)
     }
-    const buildEnDeck = (withFirst) => (withFirst ? [bank.enFirst, ...shuffle(bank.en)] : shuffle([bank.enFirst, ...bank.en]))
-    let zhDeck = buildZhDeck(true)
-    let enDeck = buildEnDeck(true)
+    let zhDeck = buildDeck(RSI_ZH, true)
+    let enDeck = buildDeck(RSI_EN, true)
     const pickVerse = (step) => {
       if (zh) {
-        if (step >= zhDeck.length) zhDeck = zhDeck.concat(buildZhDeck(false))
+        if (step >= zhDeck.length) zhDeck = zhDeck.concat(buildDeck(RSI_ZH, false))
         return zhDeck[step]
       }
-      if (step >= enDeck.length) enDeck = enDeck.concat(buildEnDeck(false))
+      if (step >= enDeck.length) enDeck = enDeck.concat(buildDeck(RSI_EN, false))
       return enDeck[step]
     }
-    /* Multi-bend random cubic Bezier track: characters bend individually along 3 alternating curves into Mac mini. */
+    /* Continuously morphing multi-bend cubic Bezier track: smoothly interpolates toward new random
+     * wave targets every frame so the silk ribbon and text path never snap or jump. */
     const rand = (a, b) => a + Math.random() * (b - a)
     const LEAD = 320 // hidden lead-in / lead-out outside the feathered mask
-    const curves = new Map()
-    const getCurve = (step) => {
-      let c = curves.get(step)
-      if (!c) {
-        const sign = Math.random() < 0.5 ? 1 : -1
-        const y0 = 96 + rand(-8, 8)
-        const y1 = 96 + sign * rand(16, 24)
-        const y2 = 96 - sign * rand(15, 23)
-        const y3 = 96 + sign * rand(11, 18)
-        const y4 = 100 // vortex centre at Mac mini
-        const xs = [598, rand(658, 682), rand(732, 760), rand(812, 836), 894]
-        const ys = [y0, y1, y2, y3, y4]
-        let mid = ''
-        for (let i = 0; i < 4; i++) {
-          const mx = (xs[i] + xs[i + 1]) / 2
-          mid += `C${fx(mx)} ${fx(ys[i])} ${fx(mx)} ${fx(ys[i + 1])} ${fx(xs[i + 1])} ${fx(ys[i + 1])}`
-        }
-        const d = `M${fx(xs[0] - LEAD)} ${fx(y0)}L${fx(xs[0])} ${fx(y0)}${mid}L${fx(xs[4] + LEAD)} ${fx(y4)}`
-        const vis = `M${fx(xs[0])} ${fx(y0)}${mid}`
-        c = { d, vis, xs, ys, len: 0 }
-        curves.set(step, c)
-        if (curves.size > 16) curves.delete(step - 16)
+    const makeShape = () => {
+      const sign = Math.random() < 0.5 ? 1 : -1
+      return {
+        xs: [598, rand(660, 682), rand(734, 758), rand(812, 834), 894],
+        ys: [96 + rand(-7, 7), 96 + sign * rand(15, 23), 96 - sign * rand(14, 22), 96 + sign * rand(10, 17), 100],
       }
-      return c
+    }
+    const shapeNow = makeShape()
+    let shapeTgt = makeShape()
+    let shapeTargetStep = 0
+    let prevTime = 0
+    const buildRibbon = (xs, ys) => {
+      let mid = ''
+      for (let i = 0; i < 4; i++) {
+        const mx = (xs[i] + xs[i + 1]) / 2
+        mid += `C${fx(mx)} ${fx(ys[i])} ${fx(mx)} ${fx(ys[i + 1])} ${fx(xs[i + 1])} ${fx(ys[i + 1])}`
+      }
+      return {
+        d: `M${fx(xs[0] - LEAD)} ${fx(ys[0])}L${fx(xs[0])} ${fx(ys[0])}${mid}L${fx(xs[4] + LEAD)} ${fx(ys[4])}`,
+        vis: `M${fx(xs[0])} ${fx(ys[0])}${mid}`,
+      }
     }
     const SILK = [[30, 15.5, 0], [23, 13.5, 1.25], [17, 17, 2.5]]
     const soft = (s, a, b) => { const k = clamp((s - a) / (b - a)); return k * k * (3 - 2 * k) }
@@ -600,9 +612,8 @@
     let opening = root.classList.contains('intro')
     let grow = 1
     let shown = ''
-    let activeStep = -1
-    let baseSize = 26
-    let baseLs = 5.5
+    let baseSize = 25
+    let baseLs = 2.5
     let poemLen = 180
     let lastS = 2.0
     let start = 0
@@ -620,22 +631,35 @@
     const VORTEX_K = 2.6
     const VORTEX_DEN = Math.exp(VORTEX_K) - 1
     const suction = (k) => (Math.exp(VORTEX_K * clamp(k)) - 1) / VORTEX_DEN
-    const setPoem = (text, step, progress) => {
-      const c = getCurve(step)
-      if (step !== activeStep) {
-        activeStep = step
-        track.setAttribute('d', c.d)
-        c.len = track.getTotalLength() || (296 + LEAD * 2)
+    const setPoem = (text, step, s, progress) => {
+      const dt = Math.min(0.08, Math.max(0, s - prevTime))
+      prevTime = s
+      if (step !== shapeTargetStep) {
+        shapeTargetStep = step
+        shapeTgt = makeShape()
       }
+      /* Smoothly morph control points toward the next random curve + gentle living drift (zero snap). */
+      const kMorph = calm ? 0 : (1 - Math.exp(-dt * 1.45))
+      const xs = shapeNow.xs.slice()
+      const ys = shapeNow.ys.slice()
+      for (let i = 0; i < 5; i++) {
+        shapeNow.xs[i] += (shapeTgt.xs[i] - shapeNow.xs[i]) * kMorph
+        shapeNow.ys[i] += (shapeTgt.ys[i] - shapeNow.ys[i]) * kMorph
+        xs[i] = shapeNow.xs[i]
+        ys[i] = shapeNow.ys[i] + (calm || i === 4 ? 0 : Math.sin(s * 1.3 + i * 1.55) * (i === 0 ? 2 : 4))
+      }
+      const c = buildRibbon(xs, ys)
+      track.setAttribute('d', c.d)
+      const totalLen = track.getTotalLength() || (296 + LEAD * 2)
       if (text !== shown) {
         shown = text
-        const chars = [...text].length
-        baseLs = zh ? (chars > 5 ? 4 : 6) : 0.5
-        baseSize = zh ? 26 : 25
+        const isCjk = /[\u3040-\u9fff\uac00-\ud7af]/.test(text)
+        baseLs = isCjk ? 2 : 0.4
+        baseSize = isCjk ? 25 : 23
         tpaths.forEach((tp) => { tp.textContent = text })
         poems.forEach((p) => {
           p.setAttribute('font-size', baseSize)
-          p.style.letterSpacing = zh ? `${baseLs}px` : ''
+          p.style.letterSpacing = `${baseLs}px`
         })
         const len = text ? tpaths[1].getComputedTextLength() : 0
         if (len > 260) {
@@ -646,7 +670,7 @@
           poemLen = len || 180
         }
       }
-      const midLen = Math.max(296, c.len - LEAD * 2)
+      const midLen = Math.max(296, totalLen - LEAD * 2)
       const startOff = LEAD - poemLen / 2 - 10
       const endOff = LEAD + midLen + poemLen / 2 + 14
       const q = calm ? 0.5 : suction(progress)
@@ -654,10 +678,10 @@
       /* As the vortex pulls harder near Mac mini, taper size gently without cramping glyphs. */
       const pull = calm ? 0 : Math.pow(clamp((q - 0.55) / 0.45), 1.5)
       const sz = fx(baseSize * (1 - 0.22 * pull))
-      const ls = zh ? fx(baseLs * (1 - 0.32 * pull)) : 0.5
+      const ls = fx(baseLs * (1 - 0.32 * pull))
       poems.forEach((p) => {
         p.setAttribute('font-size', sz)
-        if (zh) p.style.letterSpacing = `${ls}px`
+        p.style.letterSpacing = `${ls}px`
       })
       tpaths.forEach((tp) => tp.setAttribute('startOffset', fx(off)))
       return { c, q }
@@ -680,7 +704,7 @@
       })
       silkWrap.style.opacity = built ? 1 : soft(s, 0.15, 0.35)
       const progress = calm ? 0.5 : clamp(u / (EVERY - 0.2))
-      const { c, q } = setPoem(pickVerse(step), step, progress)
+      const { c, q } = setPoem(pickVerse(step), step, s, progress)
       /* Subtle silk ribbon echoes the same multi-bend track behind the verse, tapering into the vortex. */
       outs.forEach((p) => {
         const o = +p.dataset.out
