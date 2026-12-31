@@ -389,7 +389,15 @@ html[lang='zh-Hans'] h1, html[lang='zh-Hans'] .sec-head h2, html[lang='zh-Hans']
 #copy.ok .c1 { display: inline; }
 #copy.ok { color: #06170f; background: var(--green); border-color: transparent; }
 .term pre { padding: 18px 22px 20px; overflow-x: auto; font-size: 13px; line-height: 1.6; }
-.term em { font-style: normal; color: var(--faint); }
+.term em { font-style: italic; color: #565f89; }
+.shiki .sh-cmd { color: #7aa2f7; }
+.shiki .sh-bi { color: #2ac3de; }
+.shiki .sh-arg { color: #c0caf5; }
+.shiki .sh-flag { color: #bb9af7; }
+.shiki .sh-op { color: #89ddff; }
+.shiki .sh-path { color: #73daca; }
+.shiki .sh-url { color: #9ece6a; }
+.shiki .sh-str { color: #9ece6a; }
 .after h3 { font-size: 21px; letter-spacing: var(--h3-ls); }
 .after ol { padding: 0; margin: 16px 0 0; list-style: none; counter-reset: n; }
 .after li { position: relative; padding: 0 0 16px 40px; counter-increment: n; font-size: 15.5px; }

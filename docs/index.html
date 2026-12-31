@@ -237,22 +237,22 @@
   <div class="build">
     <div class="term">
       <div class="term-bar"><i></i><i></i><i></i><span>zsh</span><button type="button" id="copy"><span class="c0"><span lang="zh-Hans">复制命令</span><span lang="en">Copy</span></span><span class="c1"><span lang="zh-Hans">已复制</span><span lang="en">Copied</span></span></button></div>
-<pre id="cmds" tabindex="0"><span class="l">git clone https://github.com/yudshj/ds-control-rs.git</span>
-<span class="l">cd ds-control-rs</span>
+<pre id="cmds" class="shiki" tabindex="0"><span class="l"><span class="sh-cmd">git</span> <span class="sh-arg">clone</span> <span class="sh-url">https://github.com/yudshj/ds-control-rs.git</span></span>
+<span class="l"><span class="sh-bi">cd</span> <span class="sh-path">ds-control-rs</span></span>
 
 <em># 1. <span lang="zh-Hans">构建前端资源</span><span lang="en">Build frontend assets</span></em>
-<span class="l">(cd ui &amp;&amp; npm install &amp;&amp; npm run typecheck &amp;&amp; npm run build)</span>
+<span class="l"><span class="sh-op">(</span><span class="sh-bi">cd</span> <span class="sh-path">ui</span> <span class="sh-op">&amp;&amp;</span> <span class="sh-cmd">npm</span> <span class="sh-arg">install</span> <span class="sh-op">&amp;&amp;</span> <span class="sh-cmd">npm</span> <span class="sh-arg">run typecheck</span> <span class="sh-op">&amp;&amp;</span> <span class="sh-cmd">npm</span> <span class="sh-arg">run build</span><span class="sh-op">)</span></span>
 
 <em># 2. <span lang="zh-Hans">运行单元测试</span><span lang="en">Run unit tests</span></em>
-<span class="l">cargo test -p ds-core -p ds-audiod -p ds-coils</span>
+<span class="l"><span class="sh-cmd">cargo</span> <span class="sh-arg">test</span> <span class="sh-flag">-p</span> <span class="sh-arg">ds-core</span> <span class="sh-flag">-p</span> <span class="sh-arg">ds-audiod</span> <span class="sh-flag">-p</span> <span class="sh-arg">ds-coils</span></span>
 
 <em># 3. <span lang="zh-Hans">编译并自签名打包 .app</span><span lang="en">Package &amp; sign the .app</span></em>
-<span class="l">./scripts/package-mac.sh dist/DS-Control.app</span>
+<span class="l"><span class="sh-cmd">./scripts/package-mac.sh</span> <span class="sh-path">dist/DS-Control.app</span></span>
 
 <em># 4. <span lang="zh-Hans">安装并启动</span><span lang="en">Install &amp; launch</span></em>
-<span class="l">rm -rf "/Applications/DS Control.app"</span>
-<span class="l">cp -R "dist/DS-Control.app" "/Applications/DS Control.app"</span>
-<span class="l">open "/Applications/DS Control.app"</span></pre>
+<span class="l"><span class="sh-cmd">rm</span> <span class="sh-flag">-rf</span> <span class="sh-str">"/Applications/DS Control.app"</span></span>
+<span class="l"><span class="sh-cmd">cp</span> <span class="sh-flag">-R</span> <span class="sh-str">"dist/DS-Control.app"</span> <span class="sh-str">"/Applications/DS Control.app"</span></span>
+<span class="l"><span class="sh-cmd">open</span> <span class="sh-str">"/Applications/DS Control.app"</span></span></pre>
     </div>
     <div class="after">
       <h3><span lang="zh-Hans">首次启动后</span><span lang="en">After first launch</span></h3>
