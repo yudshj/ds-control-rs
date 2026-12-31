@@ -111,6 +111,12 @@ anim.push((t) => {
   shade.style.opacity = smooth(t, 0, .1) * (1 - smooth(t, C.S[3], C.S[3] + .2) * (1 - smooth(t, 10.95, 11.2)))
 })
 
+/* ?thumb: a still for YouTube with one large title and no caption */
+if (params.has('thumb')) {
+  T2.innerHTML = 'Use a PS5<br>controller<br>on your Mac'; T2.style.top = '196px'; T2.style.fontSize = '88px'
+  sub.style.display = shade.style.display = 'none'
+}
+
 /* ---------------------------------------------------------------- language guard: a wrong word stops the render */
 {
   const allowed = /DS Control RS|AHarmlessPotato|CC BY 4\.0|PS5|Rust|Mac|Fn|PS|MB|3D|[LR][12]|M[45]/g

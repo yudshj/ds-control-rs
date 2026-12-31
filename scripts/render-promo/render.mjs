@@ -26,7 +26,7 @@ const browser = {
   width: 1280, height: 720, scale: 2, // ffmpeg scales down: finer edges on type and glass
 }
 const site = await serve({ '/': HERE })
-const url = `${site.base}/film.html?${new URLSearchParams({ lang, samples: process.env.SAMPLES ?? 24 })}`
+const url = `${site.base}/film.html?${new URLSearchParams({ lang, samples: process.env.SAMPLES ?? 24, ...(process.env.THUMB && { thumb: 1 }) })}`
 const total = jobs.length, start = Date.now()
 try {
   await Promise.all(Array.from({ length: Math.min(+(process.env.WORKERS ?? 12), total) }, (_, n) => withPage(browser, async (p) => {

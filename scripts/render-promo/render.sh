@@ -3,6 +3,7 @@
 #   ./scripts/render-promo/render.sh                 everything
 #   ./scripts/render-promo/render.sh at 0 6.5 18.6   stills in both languages, copied to /tmp/promo-still/
 #   ./scripts/render-promo/render.sh encode          mix and encode again from the frames already on the host
+#   ./scripts/render-promo/render.sh youtube         English film at 2560x1440 and a 1280x720 thumbnail, copied to dist/
 # AUDIO_DIR must hold timeline.json, en/scene1..4.wav and zh/scene1..4.wav (48 kHz mono s16 voice-over). ui/dist must be built.
 # GPU=<n> picks the NVIDIA card (default 1); GPU= renders with SwiftShader on the CPU cores instead.
 # The English interface picture comes from shot-en.mjs, which runs on the Mac.
@@ -39,9 +40,10 @@ fi
 
 if [ "${1:-}" = at ]; then shift; rm -rf still; for L in en zh; do node render.mjs still $L "$@"; done; exit; fi
 
+LANGS="en zh"; [ "${1:-}" != youtube ] || LANGS=en
 FRAMES=$(node -p 'Math.round(JSON.parse(fs.readFileSync("audio/timeline.json")).total_duration*30)')
 lufs() { ffmpeg -nostdin -hide_banner -i "$1" -af ebur128=peak=true -f null - 2>&1 | awk '/I: /{i=$2} /Peak: /{p=$2} END{print i, p}'; }
-for L in en zh; do
+for L in $LANGS; do
   [ $L = en ] && S= || S=-zh
   if [ "${1:-}" != encode ]; then rm -rf "frames-$L"; node render.mjs "frames-$L" $L; fi
   [ "$(ls "frames-$L" | wc -l)" = "$FRAMES" ]
@@ -57,6 +59,17 @@ for L in en zh; do
     echo "$L voice gain $VG dB -> $I LUFS, true peak $P dBTP"
     VG=$(awk "BEGIN{print $VG + (-14 - ($I))}")
   done
+
+  # YouTube re-encodes every upload, so give it the full-size frames at near-lossless quality, and a picture without captions.
+  if [ "${1:-}" = youtube ]; then
+    ffmpeg -nostdin -v error -y -framerate 30 -i "frames-$L/%04d.png" -i "mix-$L/mix.wav" \
+      -vf "scale=2560:1440:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p" -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
+      -c:v libx264 -preset slow -crf 14 -g 15 -bf 2 -profile:v high -c:a aac -aac_coder twoloop -b:a 384k -ar 48000 -ac 2 -movflags +faststart youtube.mp4
+    echo "youtube.mp4: $(lufs youtube.mp4) (LUFS, dBTP)"
+    rm -rf thumb; THUMB=1 node render.mjs thumb en 2.9
+    ffmpeg -nostdin -v error -y -i thumb/02.90-en.png -vf scale=1280:720:flags=lanczos -q:v 2 youtube-thumbnail.jpg
+    exit
+  fi
 
   # Two passes at a fixed budget: about 3.2 MB with the 192 kbps sound. Key frames sit on the chapter starts the site jumps to.
   X=(-c:v libx264 -preset veryslow -b:v "${VKBPS:-1050}k" -maxrate 4M -bufsize 6M -aq-mode 3 -profile:v high -force_key_frames "0,3.833334,8.233334,13.866667" -passlogfile "mix-$L/x264"
@@ -83,6 +96,11 @@ REMOTE
 
 if [ "${1:-}" = at ]; then
   mkdir -p /tmp/promo-still && rsync -a --delete "$HOST:$DIR/still/" /tmp/promo-still/
+elif [ "${1:-}" = youtube ]; then
+  mkdir -p "$ROOT/dist"
+  rsync -a "$HOST:$DIR/youtube.mp4" "$ROOT/dist/ds-control-rs-youtube-en.mp4"
+  rsync -a "$HOST:$DIR/youtube-thumbnail.jpg" "$ROOT/dist/ds-control-rs-youtube-thumbnail.jpg"
+  ls -l "$ROOT"/dist/ds-control-rs-youtube*
 else
   rsync -a "$HOST:$DIR/"{promo.mp4,promo-zh.mp4,demo.gif,demo-zh.gif} "$ROOT/docs/media/"
   ls -l "$ROOT"/docs/media/{promo,demo}*
