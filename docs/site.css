@@ -150,14 +150,41 @@ main, footer { position: relative; z-index: 1; }
 h1 { font: var(--h1); letter-spacing: var(--h1-ls); }
 /* Full-width punctuation fills only the lower-left of its box: nudge the line back to optical centre. */
 html[lang='zh-Hans'] h1, html[lang='zh-Hans'] .sec-head h2, html[lang='zh-Hans'] .bye h2 { translate: 0.22em 0; }
-/* You, a wave, the controller, typed text, a Mac mini. It opens the page full size, then settles here under the headline. */
-.talk { width: min(470px, 100%); aspect-ratio: 640 / 124; margin-top: 20px; }
-.talk svg { width: 100%; height: 100%; overflow: visible; }
-.talk path, .talk circle { fill: none; }
-.talk svg { stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.talk .w { stroke: var(--ice); }
-.talk .txt { stroke: none; fill: var(--ice); font: 600 21px/1 var(--mono); letter-spacing: 0.01em; }
-.talk .cur { stroke: var(--ice); stroke-width: 2.4; }
+/* Phosphor Silk: voice waves pass through the DualSense and condense into verse flowing into a Mac mini. */
+.talk { width: min(470px, 100%); aspect-ratio: 1080 / 200; margin-top: 20px; }
+.talk .tk { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.talk .tk * { stroke-width: calc(var(--w, 1.3) * var(--u) * 1px); }
+.talk .tk.LG .S-only, .talk .tk.SM .L-only, .talk .tk.SM .S-hide { display: none; }
+.talk .tk text { stroke: none; text-anchor: middle; dominant-baseline: central; }
+.talk .tk .k1 { stroke: url(#ts-m); --w: 1.5; }
+.talk .tk .k2 { stroke: #aab6ca; opacity: 0.5; --w: 0.9; }
+.talk .tk .k3 { stroke: #aab6ca; opacity: 0.4; --w: 0.8; }
+.talk .tk .bust { stroke: url(#ts-p); }
+.talk .tk .silk1 { stroke: url(#ts-s); --w: 1.5; }
+.talk .tk .silk2 { stroke: url(#ts-t); --w: 0.8; }
+.talk .tk .silk1.bloom { filter: url(#ts-b); --w: 4; opacity: 0.6; }
+.talk .tk .out { stroke: url(#ts-o); --w: 1.1; }
+.talk .tk .o2 { --w: 0.7; opacity: 0.55; }
+.talk .tk .out.bloom { filter: url(#ts-b); --w: 4; opacity: 0.5; }
+.talk .tk .l2g { fill: #62b8ff; opacity: 0.16; stroke: none; }
+.talk .tk .l2s { stroke: #7cc5ff; }
+.talk .tk .lampg { stroke: #62b8ff; opacity: 0.2; --w: 7; }
+.talk .tk .lamp { stroke: #7cc5ff; --w: 1.5; }
+.talk .tk .logo { fill: rgb(255 255 255 / 0.2); stroke: none; }
+.talk .tk .led { fill: #a9dbff; stroke: none; }
+.talk .tk .ledg { fill: url(#ts-led); stroke: none; }
+.talk .tk .poem { fill: url(#ts-w); }
+.talk .tk .halo { filter: blur(8px); opacity: 0.58; fill: #62b8ff; pointer-events: none; }
+.talk .tk.zh .poem { font: 300 44px/1 'Songti SC', 'STSong', 'Noto Serif SC', serif; letter-spacing: 5px; }
+.talk .tk.en .poem { font: italic 400 42px/1 Baskerville, 'Libre Baskerville', Georgia, serif; }
+.talk .tk.SM .k1 { --w: 1.2; }
+.talk .tk.SM .k2 { --w: 0.8; opacity: 0.6; }
+.talk .tk.SM .lampg { --w: 3.5; }
+.talk .tk.SM .lamp { --w: 1.2; }
+.talk .tk.SM .silk1 { --w: 1.2; }
+.talk .tk.SM .silk2 { --w: 0.7; }
+.talk .tk.SM .bloom { --w: 2.5; }
+.talk .tk.SM.zh .poem { font-weight: 400; }
 .intro .talk { position: relative; z-index: 2; transform: translate(var(--dx, 0), var(--dy, 0)) scale(var(--grow, 1)); }
 .intro :is(.top, .rail, .scene, .glow, .sec, h1, .cta, .island, .hint, .pad svg) { opacity: 0 !important; /* scene3d.js writes inline opacity */ }
 .intro :is(.top, .rail, .cta, .stage) { pointer-events: none; }

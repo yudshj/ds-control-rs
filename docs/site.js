@@ -376,118 +376,191 @@
     <circle class="ring" id="ring" r="14"/></svg>`
 
   /* ---------------------------------------------------------------- the opening, then the strip under the headline
-   * voice(s) is how loud the person is at second s. Everything to the right hears it a little later. */
+   * Phosphor Silk: three silk waves enter the DualSense and condense into classical verse flowing into a Mac mini. */
   const APPLE = 'M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701'
   const talk = $('#talk')
-  /* Line drawing only: one stroke width, no fills. Voice wave enters the controller; typed text flows into Mac mini. */
-  talk.innerHTML = `<svg viewBox="0 0 640 124" aria-hidden="true">
-    <g class="p"><path id="t-face"/></g>
-    <path class="w" id="t-w1"/>
-    <g class="p" id="t-pad"><g transform="translate(236 4) scale(.26)" stroke-width="9.2">
-      <g id="t-l2"><path d="M106,67 C103,38 118,9 152,8 C182,7 195,26 195,53"/></g><path d="M106,67 C103,38 118,9 152,8 C182,7 195,26 195,53" ${FLIP}/>
-      <path d="${BODY}"/><path d="M213,84 L221,186 Q223,205 240,205 H400 Q417,205 419,186 L427,84"/>
-      <path d="M133,161 V209 M109,185 H157"/><circle cx="223" cy="272" r="32"/><circle cx="417" cy="272" r="32"/>
-      <path d="M507,152 v.1 M540,185 h.1 M507,218 v.1 M474,185 h.1" stroke-width="19"/></g></g>
-    <g id="t-msg"><text class="txt" id="t-txt" x="410" y="66" dominant-baseline="central"></text><line class="cur" id="t-cur" x1="410" y1="52" x2="410" y2="80"/></g>
-    <g class="p" id="t-mac"><path d="M524 68C525 58 534 36 540 30C544 26 549 25 556 25H600C607 25 612 26 616 30C622 36 631 58 632 68V97C632 104 628 108 621 108H535C528 108 524 104 524 97ZM524 68H632"/>
-      <path d="${APPLE}" transform="translate(562 33) scale(1.34 1.1)" stroke-width="1.7"/>
-      <path d="M539 88H549M559 88H569"/><path id="t-led" d="M616 88h.1" stroke-width="5"/></g></svg>`
   {
-    const at = (id) => $(`#t-${id}`)
-    const [face, w1, msg, txt, cur, pad, l2, mac, led] = ['face', 'w1', 'msg', 'txt', 'cur', 'pad', 'l2', 'mac', 'led'].map(at)
-    const heat = (el, k) => { el.style.stroke = `color-mix(in srgb, var(--ice) ${Math.round(100 * clamp(k))}%, var(--ink))` }
-    /* One line from the nape over the head to the throat; `o` drops the jaw. */
-    const profile = (o) => `M36 119C39 109 38 100 34 92C22 84 16 68 16 52C16 26 34 8 60 8C82 8 96 22 97 42C97 46 97 48 99 51L106 62C108 65 106 67.500 102 68L100 68.500C100 71 101 72 101 74L91 ${76 + o * 0.4}L${100 - o * 0.3} ${78 + o}C100 ${81 + o} 99 ${82 + o} 99 ${84 + o}C99 ${93 + o} 92 ${97 + o} 80 ${96 + o * 0.7}C76 ${96 + o * 0.6} 74 ${99 + o * 0.4} 74 103C74 109 76 114 79 119`
-    const PHRASES = [['你好啊', 'Hello'], ['发消息', 'Send'], ['写代码', 'Code']]
-    let shown = ''
-    let lastS = 1.9
-    const actors = $$('.p', talk)
-    const soft = (s, a, b) => { const k = clamp((s - a) / (b - a)); return k * k * (3 - 2 * k) }
-    const OPEN = 2.8 // seconds of the opening
-    const EVERY = 5.4 // afterwards: one sentence, then a breath
-    let opening = root.classList.contains('intro')
-    let start = 0
-    let raf = 0
-    const voice = (s) => {
-      if (s < 0.35) return 0
-      const u = s < OPEN + 0.4 ? s : (s - OPEN - 0.4) % EVERY
-      const on = s < OPEN + 0.4 ? soft(u, 0.35, 0.5) * (1 - soft(u, OPEN - 0.1, OPEN + 0.3)) : soft(u, 1.2, 1.4) * (1 - soft(u, 4.1, 4.5))
-      return on * (0.4 + 0.6 * Math.abs(Math.sin(s * 8.3) * Math.cos(s * 3.1)))
+    const fx = (n) => +n.toFixed(2)
+    const TRIG = 'M108,82 C108,46 124,24 152,23 C178,22 191,38 192,66 Z'
+    const GL = { x: 'M-6 -6L6 6M6 -6L-6 6', o: 'M-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0', s: 'M-6 -6H6V6H-6Z', t: 'M0 -7.5L7.500 5.500H-7.500Z' }
+    const lg = (id, stops, v = '0 0 1 0', units = '') => {
+      const [a, b, c, d] = v.split(' ')
+      return `<linearGradient id="${id}" x1="${a}" y1="${b}" x2="${c}" y2="${d}"${units ? ' gradientUnits="userSpaceOnUse"' : ''}>${stops.map(([o, col, al = 1]) => `<stop offset="${o}" stop-color="${col}" stop-opacity="${al}"/>`).join('')}</linearGradient>`
     }
-    const wave = (x0, s, late, front) => {
-      let d = ''
-      for (let i = 0; i <= 44 * front; i++) {
-        const k = i / 44
-        const y = 66 + Math.sin(k * 21 - s * 13) * Math.sin(k * Math.PI) * (1.2 + 23 * voice(s - late - k * 0.35))
-        d += `${i ? 'L' : 'M'}${(x0 + k * 104).toFixed(1)} ${y.toFixed(1)}`
+    /* DualSense fine linework using the site's own shell curves. */
+    const drawPad = (x, y, s) => {
+      const faces = [['t', 0, -1], ['o', 1, 0], ['x', 0, 1], ['s', -1, 0]].map(([g, a, b]) => {
+        const X = 507 + a * 37, Y = 185 + b * 37
+        return `<circle class="k3 S-hide" cx="${X}" cy="${Y}" r="17"/><path class="k3 L-only" d="${GL[g]}" transform="translate(${X} ${Y})"/><circle class="k2 S-only" cx="${X}" cy="${Y}" r="11"/>`
+      }).join('')
+      const dpadArms = [0, 90, 180, 270].map((a) => `<path class="k3 L-only" d="${ARM}" transform="translate(133 185) rotate(${a})"/>`).join('')
+      const plus = '<path class="k2 S-only" d="M122 148h22v26h26v22h-26v26h-22v-26h-26v-22h26z"/>'
+      return `<g transform="translate(${x} ${y}) scale(${s})" style="--u:calc(var(--U)/${s})">
+        <g mask="url(#ts-pm)"><path class="k1" d="${L1}"/><path class="k1" d="${L1}" ${FLIP}/></g>
+        <g mask="url(#ts-pt)"><path class="k1" d="${TRIG}" ${FLIP}/><g id="t-l2"><path class="l2g" d="${TRIG}"/><path class="k1 l2s" d="${TRIG}"/></g></g>
+        <path class="k1" d="${BODY}"/>
+        <g clip-path="url(#ts-pc)"><path class="k2" d="${CENTRE}"/></g>
+        <path class="k2" d="${TOUCH}"/>
+        <g id="t-lamps">${LIGHTS.map((d) => `<path class="lampg" d="${d}"/><path class="lamp" d="${d}"/>`).join('')}</g>
+        ${dpadArms}${plus}${faces}
+        ${[223, 417].map((c) => `<circle class="k2" cx="${c}" cy="268" r="37"/><circle class="k3 S-hide" cx="${c}" cy="268" r="25"/>`).join('')}
+        <g class="L-only"><rect class="k3" x="-5" y="-12" width="10" height="24" rx="5" transform="translate(181 112) rotate(-14)"/><rect class="k3" x="-5" y="-12" width="10" height="24" rx="5" transform="translate(459 112) rotate(14)"/>
+        <circle class="k3" cx="320" cy="258" r="13"/><rect class="k3" x="303" y="287" width="34" height="11" rx="5.500"/></g></g>`
+    }
+    /* Mac mini (127 x 127 x 50 mm), orthographic projection at yaw -27 deg, pitch 24 deg. */
+    const drawMac = (cx, cy, w, yawDeg, pitchDeg) => {
+      const k = w / 127, th = yawDeg * Math.PI / 180, ph = pitchDeg * Math.PI / 180
+      const c = Math.cos(th), s = Math.sin(th), sp = Math.sin(ph), cp = Math.cos(ph)
+      const P = (x, y, z) => [cx + k * (x * c - y * s), cy + k * ((x * s + y * c) * sp - (z - 25) * cp)]
+      const plan = (half, r) => {
+        const out = [], q = half - r
+        for (const [sx, sy, a0] of [[1, 1, 0], [-1, 1, 90], [-1, -1, 180], [1, -1, 270]]) for (let i = 0; i <= 24; i++) { const a = (a0 + i * 3.75) * Math.PI / 180; out.push([sx * q + r * Math.cos(a), sy * q + r * Math.sin(a)]) }
+        return out
       }
+      const line = (pts, close) => 'M' + pts.map((p) => p.map(fx).join(' ')).join('L') + (close ? 'Z' : '')
+      const ring = (half, r, z) => line(plan(half, r).map(([x, y]) => P(x, y, z)), true)
+      const base = plan(63.5, 27)
+      const X = base.map(([x, y]) => x * c - y * s), D = base.map(([x, y]) => x * s + y * c)
+      const best = (sg) => X.reduce((b, v, i) => (sg * v > sg * X[b] + 1e-6 || (Math.abs(v - X[b]) < 1e-6 && D[i] > D[b]) ? i : b), 0)
+      const R = best(1), L = best(-1), n = base.length, front = []
+      for (let i = R; ; i = (i + 1) % n) { front.push(base[i]); if (i === L) break }
+      const wall = line([P(...front[0], 50), ...front.map((p) => P(...p, 0)), P(...front[front.length - 1], 50)])
+      const o = P(0, 63.5, 25), tp = P(0, 0, 50)
+      return `<path class="k1" d="${wall}"/><path class="k1" d="${ring(63.5, 27, 50)}"/><path class="k3 L-only" d="${ring(60, 24.5, 50)}"/>
+        <g transform="matrix(${[c * k, s * sp * k, -s * k, c * sp * k, ...tp].map((v) => v.toFixed(4)).join(' ')})" style="--u:calc(var(--U)/${k})"><path class="logo" d="${APPLE}" transform="translate(-21 -22) scale(1.75)"/></g>
+        <g transform="matrix(${[c * k, s * sp * k, 0, cp * k, ...o].map((v) => v.toFixed(4)).join(' ')})" style="--u:calc(var(--U)/${k})">
+          <rect class="k2" x="-34" y="-5" width="4" height="10" rx="2"/><rect class="k2" x="-22" y="-5" width="4" height="10" rx="2"/><circle class="k2" cx="36" cy="0" r="2.600"/><circle id="t-ledg" class="ledg" cx="24" cy="0" r="8"/><circle id="t-led" class="led" cx="24" cy="0" r="1.300"/></g>`
+    }
+    const metal = [[0, '#f6f9ff'], [0.32, '#b4bdce'], [0.62, '#586275'], [1, '#3e4656']]
+    talk.innerHTML = `<svg id="t-svg" class="tk ${zh ? 'zh' : 'en'} SM" viewBox="0 0 1080 200" aria-hidden="true" style="--U:2.3;--u:2.3"><defs>
+      ${lg('ts-m', metal, '0 0 1 1')}${lg('ts-p', [[0, '#f6f9ff'], [0.5, '#aab4c6'], [1, '#39414f', 0.2]], '40 20 96 190', 1)}
+      ${lg('ts-s', [[0, '#62b8ff', 0], [0.16, '#8fd0ff'], [0.6, '#62b8ff'], [1, '#62b8ff', 0.1]], '126 0 352 0', 1)}
+      ${lg('ts-t', [[0, '#5fe0ff', 0], [0.25, '#5fe0ff', 0.6], [0.75, '#5b8cff', 0.5], [1, '#5b8cff', 0]], '126 0 352 0', 1)}
+      ${lg('ts-o', [[0, '#62b8ff', 0], [0.2, '#62b8ff', 0.7], [0.7, '#62b8ff', 0.35], [1, '#62b8ff', 0]], '590 0 900 0', 1)}
+      ${lg('ts-w', [[0, '#8fcdff'], [0.35, '#f3f8ff'], [1, '#dcebff']], '630 0 850 0', 1)}
+      <radialGradient id="ts-led"><stop stop-color="#62b8ff" stop-opacity=".75"/><stop offset="1" stop-color="#62b8ff" stop-opacity="0"/></radialGradient>
+      <filter id="ts-b" filterUnits="userSpaceOnUse" x="60" y="-40" width="900" height="290"><feGaussianBlur stdDeviation="7"/></filter>
+      <mask id="ts-pm" maskUnits="userSpaceOnUse" x="-20" y="-20" width="680" height="520"><rect x="-20" y="-20" width="680" height="520" fill="#fff" stroke="none"/><path d="${BODY}" fill="#000" stroke="none"/></mask>
+      <mask id="ts-pt" maskUnits="userSpaceOnUse" x="-20" y="-20" width="680" height="520"><rect x="-20" y="-20" width="680" height="520" fill="#fff" stroke="none"/><g fill="#000" stroke="none"><path d="${BODY}"/><path d="${L1}"/><path d="${L1}" ${FLIP}/></g></mask>
+      <clipPath id="ts-pc"><path d="${BODY}"/></clipPath></defs>
+      <g class="p"><path class="bust k1" d="M156 190C144 172 114 169 103 155C97 146 96 135 98 123C113 112 121 92 119 67C117 39 101 21 80 21C57 21 42 41 44 67C45 87 53 98 54 114C55 132 50 145 36 155C22 165 6 170 -4 190"/>
+        <path class="k2" d="M98 123C86 125 74 119 66 107"/><path class="k3" d="M84 28C100 37 107 54 104 76C102 88 99 98 94 106"/></g>
+      <g id="t-silks"><path class="silk1 bloom" data-silk="0"/><path class="silk2" data-silk="1"/><path class="silk2" data-silk="2"/><path class="silk1" data-silk="0"/></g>
+      <g class="p">${drawPad(352.2, 13.5, 0.384)}</g>
+      <g id="t-outs"><path class="out bloom" data-out="1"/><path class="out" data-out="1"/><path class="out o2" data-out="2"/></g>
+      <g id="t-poems"><text class="poem halo" x="746" y="96"></text><text class="poem" x="746" y="96"></text></g>
+      <g class="p">${drawMac(985, 101, 142, -27, 24)}</g></svg>`
+
+    const svg = $('#t-svg')
+    const actors = $$('.p', svg)
+    const silks = $$('[data-silk]', svg)
+    const outs = $$('[data-out]', svg)
+    const poems = $$('.poem', svg)
+    const [l2, lamps, led, ledg, silkWrap, outWrap] = ['l2', 'lamps', 'led', 'ledg', 'silks', 'outs'].map((id) => $(`#t-${id}`))
+    const VERSES = [
+      ['明月几时有', 'Sing, O Muse'],
+      ['明月松间照', 'Tell me, Muse'],
+      ['行到水穷处', 'Wine-dark sea'],
+      ['海上生明月', 'Arms and the man'],
+    ]
+    const SILK = [[30, 15.5, 0], [23, 13.5, 1.25], [17, 17, 2.5]]
+    const soft = (s, a, b) => { const k = clamp((s - a) / (b - a)); return k * k * (3 - 2 * k) }
+    const pathOf = (x0, x1, fn, N = 96) => {
+      let d = ''
+      for (let i = 0; i <= N; i++) { const k = i / N; d += `${i ? 'L' : 'M'}${fx(x0 + k * (x1 - x0))} ${fx(fn(k))}` }
       return d
     }
-    /* Typed text streams from the controller into Mac mini, synced to the voice cadence. */
-    function drawText(s, built) {
-      const inOpen = !calm && s < OPEN + 0.4
-      const elapsed = Math.max(0, s - OPEN - 0.4)
-      const cycle = inOpen ? 0 : Math.floor(elapsed / EVERY) + 1
-      const phrase = t(PHRASES[cycle % PHRASES.length])
-      const u = inOpen ? s : elapsed % EVERY
-      let count = phrase.length
-      let alpha = 1
-      let shift = 0
-      let receive = 0
-      if (calm) {
-        count = phrase.length
-        alpha = 1
-        receive = 0.7
-      } else if (inOpen) {
-        const p = clamp((u - 0.85) / 1.0)
-        count = Math.floor(p * phrase.length + 0.001)
-        alpha = soft(u, 0.8, 0.95)
-        receive = soft(u, 1.25, 1.95)
-        if (built) { count = phrase.length; alpha = 1; receive = 0.8 }
-      } else {
-        const p = clamp((u - 1.45) / 1.35)
-        count = Math.floor(p * phrase.length + 0.001)
-        const fadeIn = soft(u, 1.35, 1.55)
-        const send = soft(u, 4.35, 4.95)
-        alpha = fadeIn * (1 - send)
-        shift = 22 * send
-        receive = clamp(soft(u, 1.8, 2.4) * (1 - soft(u, 4.75, 5.25)) + send * 0.9)
-      }
-      const next = phrase.slice(0, count)
-      if (next !== shown) {
-        shown = next
-        txt.textContent = next
-      }
-      const len = next ? txt.getComputedTextLength() : 0
-      const x0 = 460 - (len + 6) / 2
-      txt.setAttribute('x', x0.toFixed(1))
-      const cx = x0 + len + 4
-      cur.setAttribute('x1', cx.toFixed(1))
-      cur.setAttribute('x2', cx.toFixed(1))
-      const blink = calm ? 1 : (count < phrase.length ? 1 : (Math.sin(s * 9) > -0.15 ? 1 : 0.15))
-      cur.style.opacity = blink
-      msg.style.opacity = alpha
-      msg.style.transform = `translateX(${shift.toFixed(1)}px)`
-      return receive
+    const OPEN = 3.0 // seconds of the opening
+    const EVERY = 5.6 // afterwards: one line of verse, then a breath
+    let opening = root.classList.contains('intro')
+    let grow = 1
+    let shown = ''
+    let lastS = 2.4
+    let start = 0
+    let raf = 0
+    const syncScale = () => {
+      const w = talk.offsetWidth || 470
+      const visW = Math.max(240, w * (opening ? grow : 1))
+      const u = fx(1080 / visW)
+      svg.style.setProperty('--U', u)
+      svg.style.setProperty('--u', u)
+      svg.classList.toggle('LG', visW > 640)
+      svg.classList.toggle('SM', visW <= 640)
     }
-    /** Draw second `s`; `built` skips the build-up. */
+    const setPoem = (text, alpha) => {
+      if (text !== shown) {
+        shown = text
+        poems.forEach((p) => { p.textContent = text; p.removeAttribute('font-size') })
+        const ls = parseFloat(getComputedStyle(poems[1]).letterSpacing) || 0
+        poems.forEach((p) => p.setAttribute('dx', fx(ls / 2)))
+        const len = text ? poems[1].getComputedTextLength() : 0
+        if (len > 284) {
+          const sz = fx((zh ? 44 : 42) * (284 / len))
+          poems.forEach((p) => p.setAttribute('font-size', sz))
+        }
+      }
+      poems.forEach((p) => { p.style.opacity = alpha < 0.999 ? alpha.toFixed(3) : '' })
+    }
+    /** Draw second `s`; `built` skips the intro build-up. */
     function draw(s, built) {
       lastS = s
-      const v = voice(s)
-      const held = clamp(voice(s - 0.4) * 4)
-      face.setAttribute('d', profile(9 * v))
-      w1.setAttribute('d', wave(118, s, 0, built ? 1 : clamp((s - 0.4) / 0.4)))
-      const receive = drawText(s, built)
-      heat(pad, held * 0.45)
-      heat(l2, held)
-      l2.style.transform = `translateY(${7 * held}px)`
-      heat(mac, receive)
-      led.style.opacity = built || s > 1.5 ? 1 : 0
-      actors.forEach((a, i) => { const k = built ? 1 : soft(s, i * 0.6, i * 0.6 + 0.35); a.style.opacity = k; a.style.transform = `translateY(${10 * (1 - k)}px)` })
+      const inOpen = !calm && s < OPEN + 0.5
+      const elapsed = Math.max(0, s - OPEN - 0.5)
+      const idx = (calm || inOpen) ? 0 : (Math.floor(elapsed / EVERY) + 1) % VERSES.length
+      const u = inOpen ? s : elapsed % EVERY
+      const ph = calm ? 1.15 : s * 5
+      const loud = calm
+        ? 1
+        : (inOpen
+          ? soft(u, 0.25, 0.55) * (1 - soft(u, OPEN - 0.15, OPEN + 0.45))
+          : soft(u, 0.25, 0.65) * (1 - soft(u, 2.9, 3.6))) * (0.55 + 0.45 * Math.abs(Math.sin(s * 5.2) * Math.cos(s * 2.1)))
+      const held = calm ? 1 : clamp(loud * 2.2)
+      const sFront = built ? 1 : clamp((s - 0.2) / 0.5)
+      const oFront = built ? 1 : clamp((s - 0.85) / 0.55)
+      silks.forEach((p) => {
+        const [a, fr, o] = SILK[p.dataset.silk]
+        p.setAttribute('d', pathOf(126, 126 + 226 * sFront, (k) => 96 + 4 * k + a * (0.06 + 0.94 * loud) * Math.sin(k * Math.PI) ** 1.6 * Math.sin(k * fr - ph + o)))
+      })
+      outs.forEach((p) => {
+        const o = +p.dataset.out
+        p.setAttribute('d', pathOf(590, 590 + 310 * oFront, (k) => 136 + (o === 1 ? 3.5 : -5) * (1 - k) ** 1.5 * Math.sin(k * 15 - ph + o)))
+      })
+      silkWrap.style.opacity = built ? 1 : soft(s, 0.15, 0.35)
+      outWrap.style.opacity = built ? 1 : soft(s, 0.8, 1.05)
+      const full = t(VERSES[idx])
+      let count = full.length
+      let pAlpha = 1
+      if (!calm) {
+        if (inOpen) {
+          count = built ? full.length : Math.floor(clamp((u - 0.95) / 1.1) * full.length + 0.001)
+          pAlpha = built ? 1 : soft(u, 0.9, 1.1)
+        } else {
+          count = Math.floor(clamp((u - 0.7) / 1.5) * full.length + 0.001)
+          pAlpha = soft(u, 0.65, 0.9) * (1 - soft(u, EVERY - 0.6, EVERY))
+        }
+      }
+      setPoem(full.slice(0, count), pAlpha)
+      l2.style.transform = `translateY(${(6 * held).toFixed(2)}px)`
+      lamps.style.opacity = (0.45 + 0.55 * held).toFixed(3)
+      const macPulse = calm ? 1 : (count > 0 ? 0.45 + 0.55 * pAlpha : 0.25)
+      led.style.opacity = (built || s > 1.2) ? macPulse.toFixed(3) : 0
+      ledg.style.opacity = (built || s > 1.2) ? (macPulse * 0.95).toFixed(3) : 0
+      actors.forEach((a, i) => {
+        const k = built ? 1 : soft(s, i * 0.45, i * 0.45 + 0.4)
+        a.style.opacity = k
+        a.style.transform = `translateY(${(10 * (1 - k)).toFixed(2)}px)`
+      })
     }
-    onLang.push(() => { shown = ''; draw(lastS, calm || (!opening && lastS > OPEN)) })
+    onLang.push(() => {
+      svg.classList.toggle('zh', zh)
+      svg.classList.toggle('en', !zh)
+      shown = ''
+      draw(lastS, calm || (!opening && lastS > OPEN))
+    })
+    new ResizeObserver(syncScale).observe(talk)
     const loop = (now) => { start ||= now; const s = (now - start) / 1000; draw(s, !opening && s > OPEN); raf = requestAnimationFrame(loop) }
-    if (calm) draw(1.9, true)
+    syncScale()
+    if (calm) draw(2.4, true)
     else watch(talk, (on) => { cancelAnimationFrame(raf); if (on) raf = requestAnimationFrame(loop) })
 
     if (opening) {
@@ -495,9 +568,11 @@
       const place = () => {
         const w = talk.offsetWidth
         const top = talk.offsetTop + $('#top').offsetTop + $('#main').offsetTop
-        talk.style.setProperty('--grow', Math.min((innerWidth * 0.84) / w, 1080 / w))
+        grow = Math.min((innerWidth * 0.84) / w, 1080 / w)
+        talk.style.setProperty('--grow', grow)
         talk.style.setProperty('--dx', '0px')
         talk.style.setProperty('--dy', `${innerHeight * 0.48 - top - talk.offsetHeight / 2}px`)
+        syncScale()
       }
       const SKIP = ['wheel', 'touchmove', 'pointerdown', 'keydown']
       let timer = 0
@@ -509,6 +584,7 @@
         SKIP.forEach((e) => removeEventListener(e, settle))
         removeEventListener('resize', place)
         if (performance.now() - start < OPEN * 1000) start = performance.now() - OPEN * 1000 // a skip shows all three at once
+        syncScale()
         root.classList.add('rise')
         root.classList.remove('intro')
         setTimeout(() => root.classList.remove('rise'), 1100)
