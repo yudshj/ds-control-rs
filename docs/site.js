@@ -55,6 +55,69 @@
    * audio files. Grain: [freq, end freq, duration, attack, decay, amp, pan, noise, delay].
    * `id` is the HapticCue discriminant (it seeds the noise). `air` is NOT in the engine: it is
    * a 2.2 kHz click for speakers that cannot reproduce a 9 ms pulse at 170 Hz. */
+  /* Physical tactile feedback: iPhone/iOS Safari Taptic Engine via hidden <input type="checkbox" switch>,
+   * Android via navigator.vibrate(), plus optional Gamepad dual-rumble when a real controller is paired. */
+  const haptic = (() => {
+    const ua = navigator.userAgent || ''
+    const isIOS = /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    const isSafari = /^((?!chrome|crios|fxios|android).)*safari/i.test(ua)
+    const useSwitch = isIOS || (isSafari && navigator.maxTouchPoints > 0)
+    const canVibrate = !useSwitch && typeof navigator.vibrate === 'function'
+    const PATTERNS = {
+      tick: { vib: 8, taps: [0], gp: [28, 0.22, 0.06] },
+      tap: { vib: 12, taps: [0], gp: [45, 0.35, 0.14] },
+      wall: { vib: [22, 32, 16], taps: [0, 55], gp: [95, 0.55, 0.65] },
+      mic: { vib: [10, 48, 14], taps: [0, 62], gp: [60, 0.32, 0.18] },
+      micoff: { vib: [12, 38, 8], taps: [0], gp: [45, 0.24, 0.10] },
+      profile: { vib: [14, 48, 18], taps: [0, 68], gp: [75, 0.42, 0.30] },
+    }
+    let label = null
+    let lastAt = 0
+    const ensureSwitch = () => {
+      if (label || !document.body) return label
+      const id = 'ds-taptic-sw'
+      const l = document.createElement('label')
+      l.htmlFor = id
+      l.setAttribute('aria-hidden', 'true')
+      l.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden'
+      const inp = document.createElement('input')
+      inp.type = 'checkbox'
+      inp.id = id
+      inp.tabIndex = -1
+      inp.setAttribute('switch', '')
+      l.appendChild(inp)
+      document.body.appendChild(l)
+      label = l
+      return label
+    }
+    const fireSwitch = () => {
+      const l = ensureSwitch()
+      if (l) try { l.click() } catch { /* ignore */ }
+    }
+    const fireGamepad = (spec) => {
+      if (!spec || !navigator.getGamepads) return
+      try {
+        const gp = [...navigator.getGamepads()].find((g) => g && g.connected && g.vibrationActuator?.playEffect)
+        if (gp) gp.vibrationActuator.playEffect('dual-rumble', { duration: spec[0], weakMagnitude: spec[1], strongMagnitude: spec[2] }).catch(() => {})
+      } catch { /* unsupported */ }
+    }
+    function pulse(name = 'tap') {
+      const spec = PATTERNS[name] || PATTERNS.tap
+      const now = performance.now()
+      if (now - lastAt < 38) return
+      lastAt = now
+      if (useSwitch) {
+        /* First tap fires synchronously inside the user gesture stack to wake the iOS Taptic Engine. */
+        fireSwitch()
+        for (let i = 1; i < spec.taps.length; i++) setTimeout(fireSwitch, spec.taps[i])
+      } else if (canVibrate) {
+        try { navigator.vibrate(spec.vib) } catch { /* blocked before gesture */ }
+      }
+      fireGamepad(spec.gp)
+    }
+    return { pulse, isIOS, useSwitch }
+  })()
+
   const CUES = {
     tap: { id: 0, air: 0.35, g: [[190, 150, 0.07, 0.0015, 0.018, 0.82, 0, 0.3, 0], [250, 210, 0.035, 0.001, 0.009, 0.35, 0, 0.1, 0.04]] },
     tick: { id: 1, air: 0.62, g: [[170, 170, 0.009, 0.0004, 0.004, 0.85, 0, 0, 0]] },
@@ -145,7 +208,11 @@
       if (ctx.state !== 'running') ctx.resume().catch(() => { /* no gesture yet */ })
     }
     async function play(name, { delay = 0, pan = 0 } = {}) {
-      if (!on || !name) return
+      if (!name) return
+      /* Trigger physical haptics synchronously before any await so iOS Safari keeps user activation. */
+      if (!delay || haptic.useSwitch) haptic.pulse(name)
+      else setTimeout(() => haptic.pulse(name), Math.round(delay * 1000))
+      if (!on) return
       unlock()
       if (!ctx) return
       if (ctx.state !== 'running') {
@@ -790,7 +857,8 @@
     down(id, true)
     ripple(id)
     if (id === 'rs') for (const delay of [0, 0.06, 0.12]) sound.play('tick', { delay, pan: panOf(id) })
-    else sound.play(k.s, { delay: id === 'r2' ? 0.09 : id === 'l2' ? 0.03 : 0, pan: panOf(id) })
+    else if (k.s) sound.play(k.s, { delay: id === 'r2' ? 0.09 : id === 'l2' ? 0.03 : 0, pan: panOf(id) })
+    else haptic.pulse('tick')
     if (k.s) setTimeout(() => rig.kick(id === 'r2' ? 1.6 : 1), id === 'r2' ? 90 : 0)
     if (k.l) longTimer = setTimeout(() => say(k.l), 450)
   }
@@ -1049,7 +1117,8 @@
   function hold(on) {
     if (V.down === on) return
     V.down = on
-    if (on) sound.unlock()
+    if (on) { sound.unlock(); haptic.pulse('tap') }
+    else haptic.pulse('tick')
     voice.classList.toggle('holding', on)
     if (!V.raf) { V.last = performance.now(); V.raf = requestAnimationFrame(voiceFrame) }
   }
@@ -1171,6 +1240,7 @@
   })
   let wasAt = +pull.value
   let calmDown = 0
+  let lastZoneStep = Math.floor(wasAt / 8)
   /** Shake the model while the finger moves through a zone that pushes back. */
   const feel = () => {
     const x = +pull.value / 100
@@ -1179,15 +1249,19 @@
     clearTimeout(calmDown)
     calmDown = setTimeout(() => { rig.buzz = 0 }, mode === 'vib' ? 700 : 140)
   }
-  modes.addEventListener('click', feel)
+  modes.addEventListener('click', () => { feel(); haptic.pulse('tick') })
   rig.card.r2 = +pull.value / 100
   pull.addEventListener('input', () => {
     drawCurve()
     curveText()
     feel()
+    const v = +pull.value
+    const zStep = Math.floor(v / 8)
     /* WallClick belongs to the R2 binding, which fires at 0.90 of the travel. */
-    if (mode === 'weapon' && wasAt < 90 && +pull.value >= 90) { sound.play('wall', { pan: 0.2 }); rig.kick(1.6) }
-    wasAt = +pull.value
+    if (mode === 'weapon' && wasAt < 90 && v >= 90) { sound.play('wall', { pan: 0.2 }); rig.kick(1.6) }
+    else if (zStep !== lastZoneStep && ((mode === 'vib' && v >= 20) || (mode === 'weapon' && v >= 30 && v <= 66))) haptic.pulse('tick')
+    lastZoneStep = zStep
+    wasAt = v
   })
   setMode('weapon', $('[data-mode="weapon"]', modes))
 
@@ -1423,6 +1497,7 @@
       if (!ok) return
     }
     copy.classList.add('ok')
+    haptic.pulse('tap')
     clearTimeout(copyTimer)
     copyTimer = setTimeout(() => copy.classList.remove('ok'), 2000)
   })
