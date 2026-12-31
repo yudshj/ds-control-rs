@@ -467,21 +467,18 @@
     ]
     const SILK = [[30, 15.5, 0], [23, 13.5, 1.25], [17, 17, 2.5]]
     const soft = (s, a, b) => { const k = clamp((s - a) / (b - a)); return k * k * (3 - 2 * k) }
-    /* Monotonic cruise: brisk out of the controller, gentle dwell in the middle, brisk into Mac mini. */
-    const cruise = (p) => clamp(p) - 0.14 * Math.sin(TAU * clamp(p)) / TAU
     const pathOf = (x0, x1, fn, N = 96) => {
       let d = ''
       for (let i = 0; i <= N; i++) { const k = i / N; d += `${i ? 'L' : 'M'}${fx(x0 + k * (x1 - x0))} ${fx(fn(k))}` }
       return d
     }
     const OPEN = 3.0 // seconds of the opening
-    const EXIT_DUR = 2.4 // first verse finishes gliding into Mac mini right after settle
-    const EVERY = 5.0 // afterwards: one verse train glides from controller into Mac mini
+    const EVERY = 4.6 // one continuous cadence from the first frame onward
     let opening = root.classList.contains('intro')
     let grow = 1
     let shown = ''
     let poemLen = 220
-    let lastS = 2.4
+    let lastS = 2.2
     let start = 0
     let raf = 0
     const syncScale = () => {
@@ -510,23 +507,19 @@
       }
       /* Span from fully hidden left of x=598 to fully absorbed right of x=894. */
       const span = 148 + poemLen / 2 + 16
-      const dx = (cruise(progress) - 0.5) * 2 * span
+      const dx = (clamp(progress) - 0.5) * 2 * span
       poemWrap.setAttribute('transform', `translate(${fx(dx)} 0)`)
     }
     /** Draw second `s`; `built` skips the intro build-up. */
     function draw(s, built) {
       lastS = s
-      const firstEnd = OPEN + EXIT_DUR
-      const inFirst = calm || s < firstEnd
-      const after = Math.max(0, s - firstEnd)
-      const idx = inFirst ? 0 : (Math.floor(after / EVERY) + 1) % VERSES.length
-      const u = inFirst ? s : after % EVERY
+      const t0 = Math.max(0, s - 0.35)
+      const idx = calm ? 0 : Math.floor(t0 / EVERY) % VERSES.length
+      const u = t0 % EVERY
       const ph = calm ? 1.15 : s * 5
       const loud = calm
         ? 1
-        : (inFirst
-          ? soft(s, 0.25, 0.55) * (1 - soft(s, OPEN - 0.2, OPEN + 0.5))
-          : soft(u, 0.1, 0.55) * (1 - soft(u, 2.4, 3.2))) * (0.55 + 0.45 * Math.abs(Math.sin(s * 5.2) * Math.cos(s * 2.1)))
+        : soft(u, 0.0, 0.45) * (1 - soft(u, 2.4, 3.2)) * (0.55 + 0.45 * Math.abs(Math.sin(s * 5.2) * Math.cos(s * 2.1)))
       const held = calm ? 1 : clamp(loud * 2.2)
       const sFront = built ? 1 : clamp((s - 0.2) / 0.5)
       const oFront = built ? 1 : clamp((s - 0.85) / 0.55)
@@ -540,21 +533,7 @@
       })
       silkWrap.style.opacity = built ? 1 : soft(s, 0.15, 0.35)
       outWrap.style.opacity = built ? 1 : soft(s, 0.8, 1.05)
-      let progress = 0.5
-      if (!calm) {
-        if (inFirst) {
-          if (s <= OPEN) {
-            // Glide smoothly from behind the controller into centre frame, then hold gently before settle.
-            const k = clamp((s - 0.8) / 1.75)
-            progress = 0.5 * (1 - (1 - k) ** 2.4)
-          } else {
-            const k = clamp((s - OPEN) / EXIT_DUR)
-            progress = 0.5 + 0.5 * k ** 1.25
-          }
-        } else {
-          progress = clamp((u - 0.25) / (EVERY - 0.55))
-        }
-      }
+      const progress = calm ? 0.5 : clamp((u - 0.15) / (EVERY - 0.45))
       setPoem(t(VERSES[idx]), progress)
       l2.style.transform = `translateY(${(6 * held).toFixed(2)}px)`
       lamps.style.opacity = (0.45 + 0.55 * held).toFixed(3)
@@ -572,10 +551,10 @@
       svg.classList.toggle('zh', zh)
       svg.classList.toggle('en', !zh)
       shown = ''
-      draw(lastS, calm || (!opening && lastS > OPEN))
+      draw(lastS, calm || !opening)
     })
     new ResizeObserver(syncScale).observe(talk)
-    const loop = (now) => { start ||= now; const s = (now - start) / 1000; draw(s, !opening && s > OPEN); raf = requestAnimationFrame(loop) }
+    const loop = (now) => { start ||= now; const s = (now - start) / 1000; draw(s, !opening); raf = requestAnimationFrame(loop) }
     syncScale()
     if (calm) draw(2.4, true)
     else watch(talk, (on) => { cancelAnimationFrame(raf); if (on) raf = requestAnimationFrame(loop) })
@@ -600,7 +579,6 @@
         clearTimeout(timer)
         SKIP.forEach((e) => removeEventListener(e, settle))
         removeEventListener('resize', place)
-        if (performance.now() - start < OPEN * 1000) start = performance.now() - OPEN * 1000 // a skip shows all three at once
         syncScale()
         root.classList.add('rise')
         root.classList.remove('intro')
