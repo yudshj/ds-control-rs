@@ -375,6 +375,119 @@
     ${key('mute', '<rect x="301" y="289" width="38" height="15" rx="7.5"/>', '<rect x="310" y="295" width="20" height="3" rx="1.500" opacity=".5"/>', '<rect x="290" y="281" width="60" height="32" rx="12" fill="transparent"/>')}
     <circle class="ring" id="ring" r="14"/></svg>`
 
+  /* ---------------------------------------------------------------- the opening, then the strip under the headline
+   * voice(s) is how loud the person is at second s. Everything to the right hears it a little later. */
+  const APPLE = 'M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701'
+  const talk = $('#talk')
+  talk.innerHTML = `<svg viewBox="0 0 640 124" aria-hidden="true"><defs>
+    ${lin('t-skin', stop(0, '#f4f6fa') + stop(1, '#c3cad6'))}${lin('t-hair', stop(0, '#3b4456') + stop(1, '#232937'))}${lin('t-shell', stop(0, '#ffffff') + stop(1, '#b9c0cd'))}
+    ${lin('t-top', stop(0, '#eceff4') + stop(1, '#c9ced8'))}${lin('t-front', stop(0, '#b4bac6') + stop(1, '#858c9a'))}
+    <radialGradient id="t-glow"><stop offset="0" style="stop-color:var(--light)" stop-opacity=".55"/><stop offset="1" style="stop-color:var(--light)" stop-opacity="0"/></radialGradient></defs>
+    <g class="p">
+      <path d="M8 122C10 104 22 97 38 93L66 92C82 95 92 104 95 122Z" style="fill:var(--light)"/>
+      <path d="M37 76V94C44 104 60 104 66 95V82Z" fill="#aeb6c4"/>
+      <path d="M30 44C30 22 44 10 61 10C78 10 88 22 88 38C88 42 87.500 44 88.500 47L95.500 58C97 60.500 95.500 62.500 92.500 62.800L90.500 63C90.300 66 91.500 67 91.500 68.500C91.500 70 90 70.500 90 71.500C91.500 73 91.300 75 89.800 76.500C90.500 81 86 86.500 79 87C70 87.500 60 86 52 82C38 76 30 62 30 44Z" fill="url(#t-skin)"/>
+      <path id="t-mouth" d="M93 66.500L78 70.500L93 74.500Z" fill="#0c1220"/>
+      <path d="M27 60C20 32 34 4 62 4C78 4 90 12 90 26C84 30 72 30 66 28C66 38 62 44 58 48C54 44 48 45 48 51C48 57 52 59 54 61C52 68 48 74 44 80C34 76 29 68 27 60Z" fill="url(#t-hair)"/>
+      <circle cx="80.500" cy="45" r="2.600" fill="#232937"/>
+    </g>
+    <path class="w" id="t-w1"/><path class="w" id="t-w2"/>
+    <g class="p"><g transform="translate(236 3) scale(.26)">
+      <ellipse id="t-halo" cx="320" cy="190" rx="400" ry="290" fill="url(#t-glow)"/>
+      <g id="t-l2"><path d="${L2}" fill="#4d566a"/><path d="${L2}" id="t-l2on" style="fill:var(--light)"/></g><path d="${L2}" ${FLIP} fill="#4d566a"/>
+      <path d="${L1}" fill="#79839a"/><path d="${L1}" ${FLIP} fill="#79839a"/>
+      <path d="${BODY}" fill="url(#t-shell)"/><g clip-path="url(#p-body)"><path d="${CENTRE}" fill="#151922"/></g>
+      <path d="${TOUCH}" fill="#f7f8fb"/>
+      <g fill="none" stroke-linecap="round" style="stroke:var(--light)">${LIGHTS.map((d) => `<path d="${d}" stroke-width="13"/>`).join('')}</g>
+      <g fill="#8b94a6">${[0, 90, 180, 270].map((a) => `<path d="${ARM}" transform="translate(133 185) rotate(${a})"/>`).join('')}${[[507, 148], [544, 185], [507, 222], [470, 185]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="16"/>`).join('')}</g>
+      <g fill="#2b3240" stroke="#4a5367" stroke-width="5"><circle cx="223" cy="268" r="36"/><circle cx="417" cy="268" r="36"/></g>
+    </g></g>
+    <g class="p"><ellipse id="t-lit" cx="578" cy="72" rx="96" ry="74" fill="url(#t-glow)"/>
+      <path d="M524 68C525 58 534 36 540 30C544 26 549 25 556 25H600C607 25 612 26 616 30C622 36 631 58 632 68Z" fill="url(#t-top)"/>
+      <path d="M523.500 67H632.500V98C632.500 105 628 109 621 109H535C528 109 523.500 105 523.500 98Z" fill="url(#t-front)"/>
+      <path d="M523.500 67.500H632.500" stroke="#fff" stroke-opacity=".75" stroke-width="1.500"/>
+      <path d="${APPLE}" transform="translate(561 32.500) scale(1.42 1.14)" fill="#3a4150"/>
+      <g fill="#2b303b"><rect x="537" y="86" width="14" height="5" rx="2.500"/><rect x="557" y="86" width="14" height="5" rx="2.500"/><circle cx="605" cy="88.500" r="3"/></g><circle id="t-led" cx="619" cy="88.500" r="2.400" fill="#fff"/></g></svg>`
+  {
+    const at = (id) => $(`#t-${id}`)
+    const [mouth, w1, w2, halo, l2, l2on, lit, led] = ['mouth', 'w1', 'w2', 'halo', 'l2', 'l2on', 'lit', 'led'].map(at)
+    const actors = $$('.p', talk)
+    const soft = (s, a, b) => { const k = clamp((s - a) / (b - a)); return k * k * (3 - 2 * k) }
+    const OPEN = 2.8 // seconds of the opening
+    const EVERY = 5.4 // afterwards: one sentence, then a breath
+    let opening = root.classList.contains('intro')
+    let start = 0
+    let raf = 0
+    const voice = (s) => {
+      if (s < 0.35) return 0
+      const u = s < OPEN + 0.4 ? s : (s - OPEN - 0.4) % EVERY
+      const on = s < OPEN + 0.4 ? soft(u, 0.35, 0.5) * (1 - soft(u, OPEN - 0.1, OPEN + 0.3)) : soft(u, 1.2, 1.4) * (1 - soft(u, 4.1, 4.5))
+      return on * (0.4 + 0.6 * Math.abs(Math.sin(s * 8.3) * Math.cos(s * 3.1)))
+    }
+    const wave = (x0, s, late, front) => {
+      let d = ''
+      for (let i = 0; i <= 44 * front; i++) {
+        const k = i / 44
+        const y = 62 + Math.sin(k * 21 - s * 13) * Math.sin(k * Math.PI) * (1.2 + 23 * voice(s - late - k * 0.35))
+        d += `${i ? 'L' : 'M'}${(x0 + k * 104).toFixed(1)} ${y.toFixed(1)}`
+      }
+      return d
+    }
+    /** Draw second `s`; `built` skips the build-up. */
+    function draw(s, built) {
+      const v = voice(s)
+      const pad = voice(s - 0.4)
+      const mac = voice(s - 0.85)
+      const held = clamp(pad * 4)
+      mouth.style.cssText = `transform:translateY(${(70.5 * (1 - (0.12 + v))).toFixed(2)}px) scaleY(${(0.12 + v).toFixed(3)})`
+      w1.setAttribute('d', wave(118, s, 0, built ? 1 : clamp((s - 0.4) / 0.4)))
+      w2.setAttribute('d', wave(408, s, 0.45, built ? 1 : clamp((s - 1.1) / 0.4)))
+      halo.style.opacity = 0.25 + 0.75 * pad
+      l2.style.transform = `translateY(${7 * held}px)`
+      l2on.style.opacity = held
+      lit.style.opacity = 0.15 + 0.85 * mac
+      led.style.opacity = built || s > 1.5 ? 1 : 0
+      actors.forEach((a, i) => { const k = built ? 1 : soft(s, i * 0.6, i * 0.6 + 0.35); a.style.opacity = k; a.style.transform = `translateY(${10 * (1 - k)}px)` })
+    }
+    const loop = (now) => { start ||= now; const s = (now - start) / 1000; draw(s, !opening && s > OPEN); raf = requestAnimationFrame(loop) }
+    if (calm) draw(1.9, true)
+    else watch(talk, (on) => { cancelAnimationFrame(raf); if (on) raf = requestAnimationFrame(loop) })
+
+    if (opening) {
+      clearTimeout(window.dsIntro)
+      const place = () => {
+        const w = talk.offsetWidth
+        const top = talk.offsetTop + $('#top').offsetTop + $('#main').offsetTop
+        talk.style.setProperty('--grow', Math.min((innerWidth * 0.84) / w, 1080 / w))
+        talk.style.setProperty('--dx', '0px')
+        talk.style.setProperty('--dy', `${innerHeight * 0.48 - top - talk.offsetHeight / 2}px`)
+      }
+      const SKIP = ['wheel', 'touchmove', 'pointerdown', 'keydown']
+      let timer = 0
+      /* Settle: the strip shrinks into its place while the page comes up from below. */
+      const settle = () => {
+        if (!opening) return
+        opening = false
+        clearTimeout(timer)
+        SKIP.forEach((e) => removeEventListener(e, settle))
+        removeEventListener('resize', place)
+        if (performance.now() - start < OPEN * 1000) start = performance.now() - OPEN * 1000 // a skip shows all three at once
+        root.classList.add('rise')
+        root.classList.remove('intro')
+        setTimeout(() => root.classList.remove('rise'), 1100)
+      }
+      const begin = () => { timer = setTimeout(settle, OPEN * 1000) }
+      place()
+      addEventListener('resize', place)
+      SKIP.forEach((e) => addEventListener(e, settle, { passive: true }))
+      if (scrollY > 40) settle() // a reload further down the page
+      else if (document.hidden) document.addEventListener('visibilitychange', begin, { once: true })
+      else begin()
+      /* The browser may restore the scroll position after this script. */
+      addEventListener('scroll', () => { if (scrollY > 40) settle() }, { passive: true })
+    }
+  }
+
   const groups = Object.fromEntries($$('.key').map((g) => [g.dataset.key, g]))
   const knobs = { ls: $('.knob-g', groups.ls), rs: $('.knob-g', groups.rs) }
   const fills = { l2: $('.trig-fill', groups.l2), r2: $('.trig-fill', groups.r2) }
