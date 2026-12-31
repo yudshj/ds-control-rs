@@ -438,17 +438,19 @@
       ${lg('ts-t', [[0, '#5fe0ff', 0], [0.25, '#5fe0ff', 0.6], [0.75, '#5b8cff', 0.5], [1, '#5b8cff', 0]], '126 0 352 0', 1)}
       ${lg('ts-o', [[0, '#62b8ff', 0], [0.2, '#62b8ff', 0.7], [0.7, '#62b8ff', 0.35], [1, '#62b8ff', 0]], '590 0 900 0', 1)}
       ${lg('ts-w', [[0, '#8fcdff'], [0.35, '#f3f8ff'], [1, '#dcebff']], '630 0 850 0', 1)}
+      ${lg('ts-vg', [[0, '#000'], [0.17, '#fff'], [0.83, '#fff'], [1, '#000']], '598 0 894 0', 1)}
       <radialGradient id="ts-led"><stop stop-color="#62b8ff" stop-opacity=".75"/><stop offset="1" stop-color="#62b8ff" stop-opacity="0"/></radialGradient>
       <filter id="ts-b" filterUnits="userSpaceOnUse" x="60" y="-40" width="900" height="290"><feGaussianBlur stdDeviation="7"/></filter>
       <mask id="ts-pm" maskUnits="userSpaceOnUse" x="-20" y="-20" width="680" height="520"><rect x="-20" y="-20" width="680" height="520" fill="#fff" stroke="none"/><path d="${BODY}" fill="#000" stroke="none"/></mask>
       <mask id="ts-pt" maskUnits="userSpaceOnUse" x="-20" y="-20" width="680" height="520"><rect x="-20" y="-20" width="680" height="520" fill="#fff" stroke="none"/><g fill="#000" stroke="none"><path d="${BODY}"/><path d="${L1}"/><path d="${L1}" ${FLIP}/></g></mask>
+      <mask id="ts-vm" maskUnits="userSpaceOnUse" x="598" y="16" width="296" height="168"><rect x="598" y="16" width="296" height="168" fill="url(#ts-vg)" stroke="none"/></mask>
       <clipPath id="ts-pc"><path d="${BODY}"/></clipPath></defs>
       <g class="p"><path class="bust k1" d="M156 190C144 172 114 169 103 155C97 146 96 135 98 123C113 112 121 92 119 67C117 39 101 21 80 21C57 21 42 41 44 67C45 87 53 98 54 114C55 132 50 145 36 155C22 165 6 170 -4 190"/>
         <path class="k2" d="M98 123C86 125 74 119 66 107"/><path class="k3" d="M84 28C100 37 107 54 104 76C102 88 99 98 94 106"/></g>
       <g id="t-silks"><path class="silk1 bloom" data-silk="0"/><path class="silk2" data-silk="1"/><path class="silk2" data-silk="2"/><path class="silk1" data-silk="0"/></g>
       <g class="p">${drawPad(352.2, 13.5, 0.384)}</g>
       <g id="t-outs"><path class="out bloom" data-out="1"/><path class="out" data-out="1"/><path class="out o2" data-out="2"/></g>
-      <g id="t-poems"><text class="poem halo" x="746" y="96"></text><text class="poem" x="746" y="96"></text></g>
+      <g mask="url(#ts-vm)"><g id="t-poems"><text class="poem halo" x="746" y="96"></text><text class="poem" x="746" y="96"></text></g></g>
       <g class="p">${drawMac(985, 101, 142, -27, 24)}</g></svg>`
 
     const svg = $('#t-svg')
@@ -456,7 +458,7 @@
     const silks = $$('[data-silk]', svg)
     const outs = $$('[data-out]', svg)
     const poems = $$('.poem', svg)
-    const [l2, lamps, led, ledg, silkWrap, outWrap] = ['l2', 'lamps', 'led', 'ledg', 'silks', 'outs'].map((id) => $(`#t-${id}`))
+    const [l2, lamps, led, ledg, silkWrap, outWrap, poemWrap] = ['l2', 'lamps', 'led', 'ledg', 'silks', 'outs', 'poems'].map((id) => $(`#t-${id}`))
     const VERSES = [
       ['明月几时有', 'Sing, O Muse'],
       ['明月松间照', 'Tell me, Muse'],
@@ -465,16 +467,20 @@
     ]
     const SILK = [[30, 15.5, 0], [23, 13.5, 1.25], [17, 17, 2.5]]
     const soft = (s, a, b) => { const k = clamp((s - a) / (b - a)); return k * k * (3 - 2 * k) }
+    /* Monotonic cruise: brisk out of the controller, gentle dwell in the middle, brisk into Mac mini. */
+    const cruise = (p) => clamp(p) - 0.14 * Math.sin(TAU * clamp(p)) / TAU
     const pathOf = (x0, x1, fn, N = 96) => {
       let d = ''
       for (let i = 0; i <= N; i++) { const k = i / N; d += `${i ? 'L' : 'M'}${fx(x0 + k * (x1 - x0))} ${fx(fn(k))}` }
       return d
     }
     const OPEN = 3.0 // seconds of the opening
-    const EVERY = 5.6 // afterwards: one line of verse, then a breath
+    const EXIT_DUR = 2.4 // first verse finishes gliding into Mac mini right after settle
+    const EVERY = 5.0 // afterwards: one verse train glides from controller into Mac mini
     let opening = root.classList.contains('intro')
     let grow = 1
     let shown = ''
+    let poemLen = 220
     let lastS = 2.4
     let start = 0
     let raf = 0
@@ -487,7 +493,7 @@
       svg.classList.toggle('LG', visW > 640)
       svg.classList.toggle('SM', visW <= 640)
     }
-    const setPoem = (text, alpha) => {
+    const setPoem = (text, progress) => {
       if (text !== shown) {
         shown = text
         poems.forEach((p) => { p.textContent = text; p.removeAttribute('font-size') })
@@ -497,23 +503,30 @@
         if (len > 284) {
           const sz = fx((zh ? 44 : 42) * (284 / len))
           poems.forEach((p) => p.setAttribute('font-size', sz))
+          poemLen = 284
+        } else {
+          poemLen = len || 200
         }
       }
-      poems.forEach((p) => { p.style.opacity = alpha < 0.999 ? alpha.toFixed(3) : '' })
+      /* Span from fully hidden left of x=598 to fully absorbed right of x=894. */
+      const span = 148 + poemLen / 2 + 16
+      const dx = (cruise(progress) - 0.5) * 2 * span
+      poemWrap.setAttribute('transform', `translate(${fx(dx)} 0)`)
     }
     /** Draw second `s`; `built` skips the intro build-up. */
     function draw(s, built) {
       lastS = s
-      const inOpen = !calm && s < OPEN + 0.5
-      const elapsed = Math.max(0, s - OPEN - 0.5)
-      const idx = (calm || inOpen) ? 0 : (Math.floor(elapsed / EVERY) + 1) % VERSES.length
-      const u = inOpen ? s : elapsed % EVERY
+      const firstEnd = OPEN + EXIT_DUR
+      const inFirst = calm || s < firstEnd
+      const after = Math.max(0, s - firstEnd)
+      const idx = inFirst ? 0 : (Math.floor(after / EVERY) + 1) % VERSES.length
+      const u = inFirst ? s : after % EVERY
       const ph = calm ? 1.15 : s * 5
       const loud = calm
         ? 1
-        : (inOpen
-          ? soft(u, 0.25, 0.55) * (1 - soft(u, OPEN - 0.15, OPEN + 0.45))
-          : soft(u, 0.25, 0.65) * (1 - soft(u, 2.9, 3.6))) * (0.55 + 0.45 * Math.abs(Math.sin(s * 5.2) * Math.cos(s * 2.1)))
+        : (inFirst
+          ? soft(s, 0.25, 0.55) * (1 - soft(s, OPEN - 0.2, OPEN + 0.5))
+          : soft(u, 0.1, 0.55) * (1 - soft(u, 2.4, 3.2))) * (0.55 + 0.45 * Math.abs(Math.sin(s * 5.2) * Math.cos(s * 2.1)))
       const held = calm ? 1 : clamp(loud * 2.2)
       const sFront = built ? 1 : clamp((s - 0.2) / 0.5)
       const oFront = built ? 1 : clamp((s - 0.85) / 0.55)
@@ -527,22 +540,26 @@
       })
       silkWrap.style.opacity = built ? 1 : soft(s, 0.15, 0.35)
       outWrap.style.opacity = built ? 1 : soft(s, 0.8, 1.05)
-      const full = t(VERSES[idx])
-      let count = full.length
-      let pAlpha = 1
+      let progress = 0.5
       if (!calm) {
-        if (inOpen) {
-          count = built ? full.length : Math.floor(clamp((u - 0.95) / 1.1) * full.length + 0.001)
-          pAlpha = built ? 1 : soft(u, 0.9, 1.1)
+        if (inFirst) {
+          if (s <= OPEN) {
+            // Glide smoothly from behind the controller into centre frame, then hold gently before settle.
+            const k = clamp((s - 0.8) / 1.75)
+            progress = 0.5 * (1 - (1 - k) ** 2.4)
+          } else {
+            const k = clamp((s - OPEN) / EXIT_DUR)
+            progress = 0.5 + 0.5 * k ** 1.25
+          }
         } else {
-          count = Math.floor(clamp((u - 0.7) / 1.5) * full.length + 0.001)
-          pAlpha = soft(u, 0.65, 0.9) * (1 - soft(u, EVERY - 0.6, EVERY))
+          progress = clamp((u - 0.25) / (EVERY - 0.55))
         }
       }
-      setPoem(full.slice(0, count), pAlpha)
+      setPoem(t(VERSES[idx]), progress)
       l2.style.transform = `translateY(${(6 * held).toFixed(2)}px)`
       lamps.style.opacity = (0.45 + 0.55 * held).toFixed(3)
-      const macPulse = calm ? 1 : (count > 0 ? 0.45 + 0.55 * pAlpha : 0.25)
+      const arriving = soft(progress, 0.58, 0.82) * (1 - soft(progress, 0.92, 1.0))
+      const macPulse = calm ? 1 : (0.32 + 0.68 * arriving)
       led.style.opacity = (built || s > 1.2) ? macPulse.toFixed(3) : 0
       ledg.style.opacity = (built || s > 1.2) ? (macPulse * 0.95).toFixed(3) : 0
       actors.forEach((a, i) => {
