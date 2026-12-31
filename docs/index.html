@@ -13,7 +13,7 @@
 <meta property="og:title" content="DS Control RS — DualSense for macOS">
 <meta property="og:description" content="Hold-to-talk Bluetooth mic, adaptive triggers, voice-coil haptics and a 7.5 ms wireless link. Native Rust + Tauri 2, open source.">
 <meta property="og:url" content="https://yudshj.github.io/ds-control-rs/">
-<meta property="og:image" content="https://yudshj.github.io/ds-control-rs/media/preview-overview.png">
+<meta property="og:image" content="https://yudshj.github.io/ds-control-rs/media/preview-overview-en.png">
 <meta name="twitter:card" content="summary_large_image">
 <script>
 /* Pick the language before first paint; both languages are in the markup and CSS shows one. */
@@ -71,7 +71,7 @@
   <p class="lede"><span lang="zh-Hans">把 PS5 手柄变成<b>摸得到回弹</b>的 Mac 外设。</span><span lang="en">Your PS5 DualSense, now a Mac controller you can <b>feel</b>.</span></p>
   <div class="cta">
     <a class="btn btn-main" href="https://github.com/yudshj/ds-control-rs"><span lang="zh-Hans">GitHub 查看源码</span><span lang="en">View source on GitHub</span></a>
-    <a class="btn" href="#features" id="watch"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path fill="currentColor" d="M2.500 1.200v9.600L10.500 6z"/></svg><span lang="zh-Hans">观看 12 秒演示</span><span lang="en">Watch the 12 s demo</span></a>
+    <a class="btn" href="#features" id="watch"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path fill="currentColor" d="M2.500 1.200v9.600L10.500 6z"/></svg><span lang="zh-Hans">观看 20 秒演示</span><span lang="en">Watch the 20 s demo</span></a>
   </div>
   <div class="stage" id="stage">
     <div class="island" id="readout">
@@ -86,19 +86,22 @@
 </section>
 
 <section class="sec wrap" id="features">
-  <div class="sec-head"><h2><span lang="zh-Hans">12 秒，看完它怎么用</span><span lang="en">The whole idea, in 12 seconds</span></h2></div>
+  <div class="sec-head"><h2><span lang="zh-Hans">20 秒，看完它怎么用</span><span lang="en">The whole idea, in 20 seconds</span></h2></div>
   <div class="film">
-    <video id="film" autoplay muted loop playsinline preload="auto" width="1280" height="720" poster="media/hero-banner.svg" data-aria="DS Control RS 12 秒演示短片|DS Control RS 12-second demo reel">
-      <source src="media/promo.mp4" type="video/mp4">
-      <a href="media/demo.gif">demo.gif</a>
-    </video>
+    <!-- site.js sets src to promo-zh.mp4 or promo.mp4, so only the film in the visitor's language is downloaded -->
+    <video id="film" autoplay muted loop playsinline preload="auto" width="1280" height="720" data-aria="DS Control RS 20 秒演示短片，女声配音|DS Control RS 20-second demo reel, narrated"></video>
+    <noscript><a href="media/promo.mp4">promo.mp4</a></noscript>
+    <button type="button" class="film-snd" id="film-snd" aria-pressed="false" data-aria="配音声音|Narration sound">
+      <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8v4h2.800L10 15.500v-11L5.800 8z" fill="currentColor"/><g class="v-on"><path d="M12.800 7.600a3.400 3.400 0 0 1 0 4.800"/><path d="M15.200 5.300a6.700 6.700 0 0 1 0 9.400"/></g><path class="v-off" d="M13 8l4 4M17 8l-4 4"/></svg>
+      <span class="v-off"><span lang="zh-Hans">听配音</span><span lang="en">Hear it</span></span>
+    </button>
     <button type="button" class="film-btn" id="film-btn"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><path class="i-pause" d="M4 3h3v10H4zM9 3h3v10H9z"/><path class="i-play" d="M4.500 2.500v11l9-5.500z"/></svg></button>
   </div>
   <div class="acts" id="acts">
-    <button type="button" data-t="0"><time>0:00</time><span lang="zh-Hans">手柄与 Mac</span><span lang="en">DualSense on macOS</span></button>
-    <button type="button" data-t="2"><time>0:02</time><span lang="zh-Hans">按住 L2 说话</span><span lang="en">Hold L2 to talk</span></button>
-    <button type="button" data-t="5"><time>0:05</time><span lang="zh-Hans">摸得到的 ⌘ Tab</span><span lang="en">⌘ Tab you can feel</span></button>
-    <button type="button" data-t="7"><time>0:07</time><span lang="zh-Hans">实机界面</span><span lang="en">The real interface</span></button>
+    <button type="button" data-t="0"><time>0:00</time><span lang="zh-Hans">手柄变外设</span><span lang="en">Your DualSense, on your Mac</span></button>
+    <button type="button" data-t="3.83"><time>0:04</time><span lang="zh-Hans">按住 L2 说话</span><span lang="en">Hold L2 to talk</span></button>
+    <button type="button" data-t="8.23"><time>0:08</time><span lang="zh-Hans">复制、切换、发送</span><span lang="en">Copy, switch, send</span></button>
+    <button type="button" data-t="13.87"><time>0:14</time><span lang="zh-Hans">拆开看，再上手</span><span lang="en">Inside, and in use</span></button>
   </div>
 </section>
 
@@ -171,7 +174,7 @@
 
 <section class="sec wrap" id="interface">
   <div class="sec-head"><h2><span lang="zh-Hans">它长这样</span><span lang="en">Here it is</span></h2></div>
-  <div class="shot"><img src="media/preview-overview.png" width="1600" height="1147" loading="lazy" decoding="async" data-alt="DS Control RS 总览页实机截图，显示蓝牙 7.5 ms 链路与 DualSense 实时状态|DS Control RS overview screenshot showing the 7.5 ms Bluetooth link and live DualSense state"></div>
+  <div class="shot"><img src="media/preview-overview-en.png" data-src="media/preview-overview.png|media/preview-overview-en.png" width="1600" height="1147" loading="lazy" decoding="async" data-alt="DS Control RS 总览页实机截图，显示蓝牙 7.5 ms 链路与 DualSense 实时状态|The DS Control RS overview page with a DualSense on the 7.5 ms Bluetooth link"></div>
 
   <div class="more">
     <details id="layout">

@@ -19,12 +19,13 @@
 
 <p align="center">
   <a href="docs/media/promo.mp4">
-    <img src="docs/media/demo.gif" alt="DS Control RS promo reel — Hold L2 to speak, L1+R1 Cmd+Tab App Switcher, and 7.5 ms live interface" width="100%" />
+    <img src="docs/media/demo.gif" alt="DS Control RS promo reel — hold L2 to talk, hold L1 to copy, add R1 to switch apps, push through R2 to send, then an exploded 3D view and the app itself" width="100%" />
   </a>
 </p>
 
 <p align="center">
-  <sub>12 s feature reel · <a href="docs/media/promo.mp4">Watch full 1280×720 30 fps MP4 (1.7 MB)</a> · ~2–3% steady CPU · ~70 MB RAM</sub>
+  <sub>20 s feature reel · narrated · <a href="docs/media/promo.mp4">Watch full 1280×720 30 fps MP4 with sound (3.1 MB)</a> · ~2–3% steady CPU · ~70 MB RAM</sub><br />
+  <sub>3D model: “<a href="https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936">Playstation 5 Dualsense</a>” by <a href="https://sketchfab.com/AHarmlessPotato">AHarmlessPotato</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Modified: debranded, segmented and animated.</sub>
 </p>
 
 ---
@@ -32,7 +33,7 @@
 ## Live Interface
 
 <p align="center">
-  <img src="docs/media/preview-overview.png" alt="DS Control RS live overview running on macOS with Bluetooth 7.5 ms link active" width="92%" />
+  <img src="docs/media/preview-overview-en.png" alt="DS Control RS live overview running on macOS with Bluetooth 7.5 ms link active" width="92%" />
 </p>
 
 ---

@@ -18,13 +18,14 @@
 ## 效果演示
 
 <p align="center">
-  <a href="docs/media/promo.mp4">
-    <img src="docs/media/demo.gif" alt="DS Control RS 宣传演示 — L2 按住说话、L1+R1 切换应用与 7.5 ms 真机界面" width="100%" />
+  <a href="docs/media/promo-zh.mp4">
+    <img src="docs/media/demo-zh.gif" alt="DS Control RS 宣传演示 — 按住 L2 说话，按住 L1 复制，加 R1 切应用，R2 扣穿才发送，最后是 3D 拆解与真机界面" width="100%" />
   </a>
 </p>
 
 <p align="center">
-  <sub>12 秒功能短片 · <a href="docs/media/promo.mp4">查看 1280×720 30 fps 高清 MP4（1.7 MB）</a> · 稳态约 2–3% CPU · ~70 MB 内存</sub>
+  <sub>20 秒功能短片 · 女声配音 · <a href="docs/media/promo-zh.mp4">查看 1280×720 30 fps 有声高清 MP4（3.1 MB）</a> · 稳态约 2–3% CPU · ~70 MB 内存</sub><br />
+  <sub>3D 模型：“<a href="https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936">Playstation 5 Dualsense</a>”，作者 <a href="https://sketchfab.com/AHarmlessPotato">AHarmlessPotato</a>，<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。已修改：移除品牌标识、拆分部件并制作动画。</sub>
 </p>
 
 ---

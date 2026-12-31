@@ -16,6 +16,7 @@
     document.title = zh ? 'DS Control RS — 把 PS5 手柄变成 Mac 办公外设' : 'DS Control RS — DualSense for macOS'
     $$('[data-aria]').forEach((e) => e.setAttribute('aria-label', t(e.dataset.aria.split('|'))))
     $$('[data-alt]').forEach((e) => { e.alt = t(e.dataset.alt.split('|')) })
+    $$('[data-src]').forEach((e) => { const src = t(e.dataset.src.split('|')); if (e.getAttribute('src') !== src) e.src = src })
     $$('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.lang === 'zh') === zh)))
     onLang.forEach((f) => f())
   }
@@ -652,7 +653,22 @@
     acts.forEach((b, j) => b.classList.toggle('on', j === Math.max(0, i)))
   }
   film.addEventListener('timeupdate', markAct)
-  acts.forEach((b) => b.addEventListener('click', () => { film.currentTime = +b.dataset.t; play(); markAct() }))
+  /* 10 ms past the mark lands on the first frame of the act instead of the last one before it. */
+  acts.forEach((b) => b.addEventListener('click', () => { film.currentTime = +b.dataset.t + 0.01; play(); markAct() }))
+  /* One film per language with the same act times: switching keeps the position, playback and sound. */
+  let filmAt = 0
+  let filmGif
+  function loadFilm() {
+    if (filmGif) { filmGif.src = t(['media/demo-zh.gif', 'media/demo.gif']); filmGif.alt = t(film.dataset.aria.split('|')); return }
+    const src = t(['media/promo-zh.mp4', 'media/promo.mp4'])
+    if (film.getAttribute('src') === src) return
+    const run = film.hasAttribute('src') ? !film.paused : !calm
+    if (film.readyState) filmAt = film.currentTime
+    film.autoplay = run // or a paused film would start again with the new source
+    film.src = src
+    if (run) play()
+  }
+  film.addEventListener('loadedmetadata', () => { if (filmAt) film.currentTime = filmAt; filmAt = 0 })
   const filmBtn = $('#film-btn')
   const drawFilm = () => {
     filmBtn.classList.toggle('paused', film.paused)
@@ -665,14 +681,19 @@
   film.addEventListener('pause', drawFilm)
   onLang.push(drawFilm)
   $('#watch').addEventListener('click', () => { film.currentTime = 0; play() })
-  $('source', film).addEventListener('error', () => {
-    const img = new Image()
-    img.src = 'media/demo.gif'
-    img.alt = film.getAttribute('aria-label')
-    film.replaceWith(img)
-    $('#acts').hidden = filmBtn.hidden = true
+  /* Starts muted, as autoplay requires. The narration goes quiet again once the film leaves the screen. */
+  const filmSnd = $('#film-snd')
+  filmSnd.addEventListener('click', () => { film.muted = !film.muted; if (!film.muted && film.paused) play() })
+  film.addEventListener('volumechange', () => filmSnd.setAttribute('aria-pressed', String(!film.muted)))
+  watch(film, (seen) => { if (!seen) film.muted = true })
+  film.addEventListener('error', () => {
+    if (filmGif) return
+    filmGif = new Image()
+    loadFilm()
+    film.replaceWith(filmGif)
+    $('#acts').hidden = filmBtn.hidden = filmSnd.hidden = true
   })
-  if (calm) { film.autoplay = false; film.pause() }
+  onLang.push(loadFilm)
   markAct()
 
   /* ---------------------------------------------------------------- card A: hold to talk */

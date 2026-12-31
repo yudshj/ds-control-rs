@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8"><title>DS Control RS promo</title>
+<!-- render.mjs opens this page with ?lang=en|zh and calls __seek(frame). -->
+<script type="importmap">{ "imports": { "three": "./package/build/three.module.js", "three/addons/": "./package/examples/jsm/" } }</script>
+<style>
+@font-face { font-family: Inter; src: url(Inter.woff2); font-weight: 100 900 }
+@font-face { font-family: 'Noto Sans SC'; src: url(NotoSansSC.ttf); font-weight: 100 900 }
+:root { --ice: #62B8FF }
+* { box-sizing: border-box; margin: 0; transition: none !important }
+html, body { background: #05070C; overflow: hidden }
+#film { position: relative; width: 1280px; height: 720px; overflow: hidden; color: #fff; font-family: Inter, 'Noto Sans SC', 'Noto Sans Symbols2', 'Noto Sans Symbols', sans-serif; -webkit-font-smoothing: antialiased }
+#film > * { position: absolute }
+#gl { left: 0; top: 0; width: 1280px; height: 720px }
+.abs { position: absolute }
+.title { left: 72px; font-size: 76px; line-height: 1.14; font-weight: 800; letter-spacing: -.022em; white-space: nowrap; text-shadow: 0 3px 30px rgb(0 0 0 / .6) }
+html[lang='zh-Hans'] .title { letter-spacing: 0; line-height: 1.24 }
+.glass { border-radius: 20px; background: rgb(16 20 30 / .58); backdrop-filter: blur(22px); box-shadow: 0 0 0 1px rgb(255 255 255 / .19) inset, 0 18px 44px rgb(0 0 0 / .4); white-space: nowrap }
+.track { height: 8px; border-radius: 6px; background: rgb(255 255 255 / .2) }
+.track i { position: absolute; top: 0; height: 100%; border-radius: 6px }
+#shade { left: 0; bottom: 0; width: 1280px; height: 260px; background: linear-gradient(transparent, rgb(2 4 8 / .04) 14%, rgb(2 4 8 / .16) 30%, rgb(2 4 8 / .38) 47%, rgb(2 4 8 / .62) 63%, rgb(2 4 8 / .78) 78%, rgb(2 4 8 / .84)) }
+#sub { left: 0; top: 652px; width: 1280px; text-align: center; font-size: 30px; line-height: 38px; font-weight: 600; white-space: nowrap; text-shadow: 0 1px 10px rgb(0 0 0 / .85) }
+#hudbox { left: 115px; top: 300px; width: 700px; height: 268px; transform-origin: 0 0 }
+/* The app lets macOS blur the desktop behind this panel; here the page does it, with a thinner tint because the scene is dark. */
+#hudbox .hud { backdrop-filter: blur(14px) brightness(1.25); background: linear-gradient(180deg, rgb(24 28 38 / .56), rgb(13 16 23 / .68)) }
+</style>
+<div id="film"></div>
+<script src="data.js"></script>
+<script src="cues.js"></script>
+<script type="module" src="film.js"></script>

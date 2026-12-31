@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>DS Control RS · Xiaohongshu 3D film</title>
+<!-- render.mjs opens this page and calls __seek(frame). ?cover renders the 3:4 cover instead. -->
+<script type="importmap">{ "imports": { "three": "./package/build/three.module.js", "three/addons/": "./package/examples/jsm/" } }</script>
+<style>
+@font-face { font-family: Inter; src: url(Inter.woff2); font-weight: 100 900 }
+@font-face { font-family: 'Noto Sans SC'; src: url(NotoSansSC.ttf); font-weight: 100 900 }
+:root { --ice: #62B8FF }
+* { box-sizing: border-box; margin: 0 }
+html, body { background: #05070C; overflow: hidden }
+#film { position: relative; overflow: hidden; color: #fff; font-family: Inter, 'Noto Sans SC', sans-serif; font-feature-settings: 'tnum' 0; -webkit-font-smoothing: antialiased }
+#film > * { position: absolute }
+canvas#gl { left: 0; top: 0; width: 100%; height: 100% }
+.abs { position: absolute; white-space: nowrap }
+.title { left: 80px; top: 220px; font-size: 104px; line-height: 1.2; font-weight: 900; letter-spacing: -.01em; text-shadow: 0 4px 40px rgb(0 0 0 / .55); white-space: nowrap }
+.glass { border-radius: 28px; background: rgb(16 20 30 / .78); backdrop-filter: blur(28px); box-shadow: 0 24px 60px rgb(0 0 0 / .45) }
+.glass::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; background: linear-gradient(rgb(255 255 255 / .28), rgb(255 255 255 / .06) 45%, rgb(98 184 255 / .24)); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0) }
+#shade { left: 0; top: 1270px; width: 1080px; height: 650px; background: linear-gradient(transparent, rgb(2 5 11 / .12) 8%, rgb(2 5 11 / .42) 18%, rgb(2 5 11 / .66) 28%, rgb(2 5 11 / .72)) }
+#sub { left: 0; width: 1080px; top: 1412px; text-align: center; font-size: 48px; line-height: 68px; font-weight: 700; text-shadow: 0 2px 14px rgb(0 0 0 / .8); white-space: nowrap }
+#sub b { color: var(--ice); font-weight: 800 }
+svg { overflow: visible }
+.key { display: grid; place-items: center; border-radius: 50%; background: rgb(255 255 255 / .07); border: 2px solid rgb(255 255 255 / .22) }
+.pill { position: absolute; border-radius: 999px; display: flex; align-items: center; justify-content: center; white-space: nowrap }
+</style>
+<div id="film"></div>
+<script src="data.js"></script>
+<script src="cues.js"></script>
+<script type="module" src="film.js"></script>
+</html>
