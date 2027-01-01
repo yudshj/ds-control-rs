@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>DS Control RS · Bilibili Covers (16:9 & 4:3)</title>
+<script type="importmap">{ "imports": { "three": "./package/build/three.module.js", "three/addons/": "./package/examples/jsm/" } }</script>
+<style>
+  @font-face { font-family: Inter; src: url(Inter.woff2); font-weight: 100 900 }
+  @font-face { font-family: 'Noto Sans SC'; src: url(NotoSansSC.ttf); font-weight: 100 900 }
+  :root { --ice: #62D6FF; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: #05070C; overflow: hidden; }
+  #film {
+    position: relative; overflow: hidden; color: #fff;
+    font-family: Inter, 'Noto Sans SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  #film > * { position: absolute; }
+  canvas#gl { left: 0; top: 0; width: 100%; height: 100%; }
+  .abs { position: absolute; white-space: nowrap; }
+  .glass {
+    position: relative; border-radius: 999px;
+    background: rgb(14 24 44 / .68);
+    backdrop-filter: blur(26px);
+    box-shadow: 0 20px 52px rgb(0 0 0 / .48);
+  }
+  .glass::before {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
+    background: linear-gradient(rgb(255 255 255 / .3), rgb(255 255 255 / .08) 48%, rgb(98 214 255 / .28));
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+  .kicker {
+    display: inline-flex; align-items: center; gap: 14px;
+    padding: 12px 26px; font-size: 28px; font-weight: 700; letter-spacing: 0.06em; color: #d5e7ff;
+  }
+  .kicker i {
+    width: 12px; height: 12px; border-radius: 50%;
+    background: var(--ice); box-shadow: 0 0 18px var(--ice);
+  }
+  .title { font-weight: 900; line-height: 1.14; letter-spacing: -0.015em; text-shadow: 0 8px 46px rgb(0 0 0 / .58); }
+  .hl { color: var(--ice); }
+  .pills { display: flex; gap: 18px; }
+  .pill { display: grid; place-items: center; font-weight: 700; color: #f2f7ff; }
+</style>
+</head>
+<body>
+<div id="film"></div>
+<script src="data.js"></script>
+<script src="cues.js"></script>
+<script type="module">
+import { createStage } from './stage.js'
+
+const params = new URLSearchParams(location.search)
+const aspect = params.get('aspect') || '16x9'
+const is16x9 = aspect === '16x9'
+const W = is16x9 ? 1920 : 1440
+const H = 1080
+
+const film = document.getElementById('film')
+film.style.width = W + 'px'
+film.style.height = H + 'px'
+
+const canvas = document.createElement('canvas')
+canvas.id = 'gl'
+film.append(canvas)
+
+if (is16x9) {
+  // 16:9 (1920x1080): Left bold typography, right 3D semi-exploded DualSense; bottom-right clear for Bilibili duration badge
+  film.insertAdjacentHTML('beforeend', `
+    <div class="abs glass kicker" style="left:96px;top:126px"><i></i>RUST 原生 · MIT 全开源</div>
+    <div class="abs title" style="left:96px;top:248px;font-size:132px">PS5 手柄<br>别再<span class="hl">吃灰</span></div>
+    <div class="abs title" style="left:96px;top:586px;font-size:84px;font-weight:800;color:#e8f2ff">变身 <span class="hl">Mac 语音外设</span></div>
+    <div class="abs pills" style="left:96px;top:790px;width:850px;height:78px">
+      <div class="glass pill" style="flex:1.15;font-size:32px">按住 L2 说话</div>
+      <div class="glass pill" style="flex:1.15;font-size:32px">L1 复制粘贴</div>
+      <div class="glass pill" style="flex:1.05;font-size:32px">7.5ms 蓝牙</div>
+    </div>
+    <div class="abs" style="left:102px;top:920px;font-size:26px;font-weight:600;letter-spacing:0.06em;color:rgb(200 220 245 / .62)">DS CONTROL RS · 开源 Mac 手柄工具</div>
+  `)
+} else {
+  // 4:3 (1440x1080): Top bold dual-line title, center-lower 3D semi-exploded DualSense, bottom-left pills (clear of Bilibili bottom-right duration badge)
+  film.insertAdjacentHTML('beforeend', `
+    <div class="abs title" style="left:76px;top:44px;font-size:104px">PS5 手柄别吃灰</div>
+    <div class="abs title" style="left:76px;top:172px;font-size:88px">变身 <span class="hl">Mac 语音外设</span></div>
+    <div class="abs glass kicker" style="right:76px;top:60px;font-size:24px;padding:10px 22px"><i></i>MIT 全开源</div>
+    <div class="abs pills" style="left:76px;top:952px;width:1020px;height:72px">
+      <div class="glass pill" style="flex:1.12;font-size:32px">按住 L2 说话</div>
+      <div class="glass pill" style="flex:1.12;font-size:32px">L1 复制粘贴</div>
+      <div class="glass pill" style="flex:1.0;font-size:32px">7.5ms 蓝牙</div>
+    </div>
+  `)
+}
+
+const coverCam = is16x9
+  // Push controller cleanly into right half (x ~ 1340), slightly angled toward left headline
+  ? [-24, 23, 5.25, -0.94, 0.42, -0.02, 32, -8]
+  // Center controller cleanly between top headline (y<=270) and bottom pills (y>=952)
+  : [-25, 24, 7.15, 0.0, 0.0, 0.16, 32, -8]
+
+const coverHalo = is16x9
+  ? [1340, 540, 560, 440]
+  : [720, 610, 490, 360]
+
+const stage = await createStage({
+  canvas,
+  W,
+  H,
+  scale: 1,
+  samples: +(params.get('samples') ?? 48),
+  cover: true,
+  coverCam,
+  coverHalo,
+})
+
+await document.fonts.ready
+stage.render(0)
+window.__ready = true
+</script>
+</body>
+</html>

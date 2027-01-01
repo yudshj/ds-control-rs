@@ -58,7 +58,7 @@ const COVER = [-30, 24, 8.6, 0, 0, .12, 32, -10]
 
 const FSQ = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }'
 
-export async function createStage({ canvas, W, H, scale = 1, samples = 32, cover = false }) {
+export async function createStage({ canvas, W, H, scale = 1, samples = 32, cover = false, coverCam = COVER, coverHalo = [560, 790, 430, 380] }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' })
   renderer.setPixelRatio(1)
   renderer.setSize(W * scale, H * scale, false)
@@ -285,7 +285,7 @@ export async function createStage({ canvas, W, H, scale = 1, samples = 32, cover
   camera.matrixAutoUpdate = false
   const R = new THREE.Vector3(), U = new THREE.Vector3(), B = new THREE.Vector3(), P = new THREE.Vector3(), focus = new THREE.Vector3(.476, .276, .32)
   function aim(t, jx = 0, jy = 0, lx = 0, ly = 0) {
-    const [az, el, d, tx, ty, tz, fov, roll] = cover ? COVER : track.map((f) => f(t))
+    const [az, el, d, tx, ty, tz, fov, roll] = cover ? coverCam : track.map((f) => f(t))
     const a = az * Math.PI / 180, l = el * Math.PI / 180, r = roll * Math.PI / 180
     B.set(Math.sin(a) * Math.cos(l), -Math.cos(a) * Math.cos(l), Math.sin(l))
     R.set(Math.cos(a), Math.sin(a), 0)
@@ -353,11 +353,12 @@ export async function createStage({ canvas, W, H, scale = 1, samples = 32, cover
     size: { value: new THREE.Vector2(W, H) }, model: { value: 1 }, floorK: { value: 1 }, bloom: { value: .55 }, seed: { value: 0 }, cover: { value: cover ? 1 : 0 },
     camP: { value: P }, camR: { value: R }, camU: { value: U }, camB: { value: B }, tanY: { value: 1 }, lamp: { value: state.color }, lampK: { value: 1 },
     ui: { value: new THREE.Vector4() }, uiDissolve: { value: 0 }, uiDim: { value: 1 }, uiBlur: { value: 0 }, halo: { value: new THREE.Vector3(540, 900, 1) },
+    cHalo: { value: new THREE.Vector4(...coverHalo) },
   }, `
     varying vec2 vUv;
     uniform sampler2D tScene, tMirror, tUi, b0, b1, b2, b3, b4, b5;
     uniform vec2 size; uniform float model, floorK, bloom, seed, cover, tanY, lampK, uiDissolve, uiDim, uiBlur;
-    uniform vec3 camP, camR, camU, camB, lamp, halo; uniform vec4 ui;
+    uniform vec3 camP, camR, camU, camB, lamp, halo; uniform vec4 ui, cHalo;
     float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     vec3 lin(vec3 c){ return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); }
     vec3 enc(vec3 c){ c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
@@ -372,7 +373,7 @@ export async function createStage({ canvas, W, H, scale = 1, samples = 32, cover
       vec3 bg = lin(vec3(5., 7., 12.) / 255.) + lin(vec3(11., 42., 94.) / 255.) * g * .5 * halo.z;
       if (cover > .5) {
         float k = smoothstep(-.1, 1.15, (px.x * .55 + px.y) / (size.x * .55 + size.y));
-        bg = lin(mix(vec3(5., 7., 12.), vec3(10., 30., 70.), k) / 255.) + lin(vec3(24., 92., 170.) / 255.) * exp(-pow(length((px - vec2(560., 790.)) / vec2(430., 380.)), 2.)) * .62;
+        bg = lin(mix(vec3(5., 7., 12.), vec3(10., 30., 70.), k) / 255.) + lin(vec3(24., 92., 170.) / 255.) * exp(-pow(length((px - cHalo.xy) / cHalo.zw), 2.)) * .64;
       }
       /* black glass table: only where the view ray really meets it */
       vec2 n = vUv * 2. - 1.;
