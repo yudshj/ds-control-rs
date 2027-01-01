@@ -247,6 +247,9 @@ export const api = {
   previewTrigger(side: TriggerSide, effect: TriggerEffectConfig): Promise<void> {
     return call('preview_trigger', { side, effect }, () => mock.mockPreviewTrigger(side, effect))
   },
+  powerOffController(): Promise<void> {
+    return call('power_off_controller', undefined, () => mock.mockPowerOffController())
+  },
   installAudioDriver(): Promise<string> {
     return call('install_audio_driver', undefined, () => mock.mockInstallAudioDriver())
   },

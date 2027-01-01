@@ -1,22 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { AppWindow, ArrowRight, AudioLines, Gamepad2, Mouse } from 'lucide-react'
+import { AppWindow, ArrowRight, AudioLines, Gamepad2, Mouse, Power } from 'lucide-react'
 import { api, isTauriEnv } from '../lib/api'
 import type { Binding, HapticCue, InputId, LiveStatus } from '../lib/api'
 import { useT } from '../lib/i18n'
 import type { T } from '../lib/i18n'
 import { CUES, actionSummary, actionText, gestureName, inputName, inputShortName, mouseButtonName } from '../lib/inputs'
-import { app, attempt, live, setDesktop, setMic } from '../lib/store'
+import { app, attempt, live, setDesktop, setMic, toast } from '../lib/store'
 import { Controller, lightOf } from '../components/Controller'
 import { InputGlyph } from '../components/InputGlyph'
 import { KeyCombo } from '../components/KeyRecorder'
 import { LevelMeter } from '../components/LevelMeter'
-import { Button, Dot, Page, Switch, Tag, cx } from '../components/ui'
+import { Button, Dialog, Dot, Page, Switch, Tag, cx } from '../components/ui'
 
 export function OverviewPage() {
   const t = useT()
   return (
-    <Page title={t('总览', 'Overview')} compact>
+    <Page title={t('总览', 'Overview')} actions={<PowerOffControl />} compact>
       <StatusStrip />
       <div className="grid grid-cols-2 gap-4">
         <DesktopTile />
@@ -25,6 +25,78 @@ export function OverviewPage() {
       <Hero />
       <HapticStrip />
     </Page>
+  )
+}
+
+function PowerOffControl() {
+  const t = useT()
+  const connected = live.use((s) => s.connected)
+  const transport = live.use((s) => s.transport)
+  const canPowerOff = connected && transport === 'bluetooth'
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (!canPowerOff && confirmOpen && !busy) setConfirmOpen(false)
+  }, [canPowerOff, confirmOpen, busy])
+
+  const hint = !connected
+    ? t('未连接手柄', 'No controller connected')
+    : transport === 'usb'
+      ? t('仅蓝牙连接时支持关闭电源，有线连接请直接拔线', 'Powering off is only supported over Bluetooth; unplug USB for wired mode')
+      : t('发送收尾触感并关闭蓝牙手柄电源', 'Play a brief tactile cue and power off the Bluetooth controller')
+
+  async function onConfirm() {
+    setBusy(true)
+    try {
+      const ok = await attempt(() => api.powerOffController().then(() => true))
+      if (ok) {
+        setConfirmOpen(false)
+        toast('ok', '已发送关机指令，手柄即将断电', 'Power-off sent; controller shutting down')
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <Button
+        tone="plain"
+        disabled={!canPowerOff || busy}
+        title={hint}
+        onClick={() => setConfirmOpen(true)}
+        className="h-7 gap-1.5 px-2.5 text-sm"
+      >
+        <Power className="size-3.5" />
+        <span>{t('关闭手柄', 'Power off')}</span>
+      </Button>
+      {confirmOpen && (
+        <Dialog
+          title={t('关闭手柄电源', 'Power off controller')}
+          onClose={() => { if (!busy) setConfirmOpen(false) }}
+          width={400}
+          footer={(
+            <>
+              <Button tone="plain" disabled={busy} onClick={() => setConfirmOpen(false)}>
+                {t('取消', 'Cancel')}
+              </Button>
+              <Button tone="danger" busy={busy} onClick={() => void onConfirm()}>
+                {!busy && <Power className="size-3.5" />}
+                <span>{t('关闭电源', 'Power off')}</span>
+              </Button>
+            </>
+          )}
+        >
+          <p className="text-sm leading-relaxed text-ink-2">
+            {t(
+              '将给出极短的收尾触感并关闭 DualSense 蓝牙电源。下次短按手柄 PS 键即可重新连接。',
+              'A brief tactile cue will play before powering off the DualSense over Bluetooth. Press the PS button anytime to reconnect.',
+            )}
+          </p>
+        </Dialog>
+      )}
+    </>
   )
 }
 

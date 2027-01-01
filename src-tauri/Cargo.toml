@@ -39,7 +39,8 @@ objc2 = { version = "0.5", features = ["relax-sign-encoding"] }
 objc2-foundation = { version = "0.2", features = ["NSString", "NSURL", "NSDictionary", "NSNotification", "NSArray", "NSEnumerator", "NSGeometry", "NSThread"] }
 objc2-app-kit = { version = "0.2", features = [
     "NSWorkspace", "NSRunningApplication",
-    "NSAnimation", "NSAnimationContext", "NSAppearance", "NSBezierPath", "NSColor", "NSEvent",
+    "NSAlert", "NSAnimation", "NSAnimationContext", "NSAppearance", "NSApplication",
+    "NSBezierPath", "NSButton", "NSColor", "NSControl", "NSEvent",
     "NSGraphics", "NSImage", "NSPanel", "NSResponder", "NSScreen", "NSView",
     "NSVisualEffectView", "NSWindow", "block2",
 ] }

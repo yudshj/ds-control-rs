@@ -137,6 +137,20 @@ impl HidManager {
         }
     }
 
+    /// Send a Bluetooth HID feature report (such as `0x08` Bluetooth control power-off)
+    /// to the active Bluetooth controller. Fails when the active transport is not Bluetooth.
+    pub fn write_bt_feature(&self, report_id: u8, packet: &[u8]) -> Result<(), String> {
+        #[cfg(target_os = "macos")]
+        {
+            self.inner.write_bt_feature(report_id, packet)
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = (report_id, packet);
+            Err("HID 仅在 macOS 上可用".to_string())
+        }
+    }
+
     /// Release (true) or retake (false) the active controller's seize for game
     /// passthrough. Blocks briefly until the HID thread has applied the change.
     pub fn set_passthrough(&self, passthrough: bool) {
@@ -1559,6 +1573,40 @@ mod macos {
             }
         }
 
+        fn write_bt_feature(&self, report_id: u8, packet: &[u8]) -> Result<(), String> {
+            if !self.running.load(Ordering::Acquire) {
+                return Err("HID 已停止".to_string());
+            }
+            if packet.is_empty() || packet[0] != report_id {
+                return Err(format!("蓝牙特征报告 0x{report_id:02X} 格式无效"));
+            }
+            let _device_guard = self.device_lock.lock();
+            let route = self.route.lock().clone();
+            if route.active_transport != Some(Transport::Bluetooth) {
+                return Err("仅蓝牙连接时支持关闭手柄电源".to_string());
+            }
+            let Some(bt_device) = route.active_device.as_ref() else {
+                return Err("手柄未连接".to_string());
+            };
+            let result = unsafe {
+                IOHIDDeviceSetReport(
+                    bt_device.raw(),
+                    K_IOHID_REPORT_TYPE_FEATURE,
+                    report_id as CFIndex,
+                    packet.as_ptr(),
+                    packet.len() as CFIndex,
+                )
+            };
+            if result == K_IORETURN_SUCCESS {
+                Ok(())
+            } else {
+                Err(format!(
+                    "写入蓝牙特征报告 0x{report_id:02X} 失败: IOReturn=0x{:08X}",
+                    result as u32
+                ))
+            }
+        }
+
         fn set_passthrough(&self, passthrough: bool) {
             // Publish immediately so the lend tick cannot start a lend while
             // the command is waiting for the HID thread; the command itself
@@ -1830,6 +1878,10 @@ mod macos {
 
         pub(super) fn write_bt_raw(&self, report_id: u8, packet: &[u8]) -> Result<(), String> {
             self.shared.write_bt_raw(report_id, packet)
+        }
+
+        pub(super) fn write_bt_feature(&self, report_id: u8, packet: &[u8]) -> Result<(), String> {
+            self.shared.write_bt_feature(report_id, packet)
         }
 
         pub(super) fn set_passthrough(&self, passthrough: bool) {

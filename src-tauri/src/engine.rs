@@ -38,9 +38,10 @@ use ds_core::overlay::{
     OverlayInput, OverlaySnapshot,
 };
 use ds_core::protocol::{
-    build_bt_audio_config, build_bt_mic_control, build_usb_unlock_report, coil_pcm_from_48k,
-    parse_bt_input, parse_usb_input, BluetoothComposer, Buttons, ImuCalibration, InputState,
-    Transport,
+    build_bt_audio_config, build_bt_mic_control, build_bt_power_off_feature_report,
+    build_usb_unlock_report, coil_pcm_from_48k, parse_bt_input, parse_usb_input,
+    BluetoothComposer, Buttons, ImuCalibration, InputState, Transport,
+    BT_POWER_OFF_FEATURE_REPORT_ID,
 };
 use ds_core::triggers::{TriggerEffectConfig, TriggerSide};
 use parking_lot::{Condvar, Mutex, RwLock};
@@ -236,7 +237,14 @@ enum EngineCommand {
     PhysicalMouseActivity,
     /// User closed the microphone manually: clear the mapper's latched binding toggle too.
     ClearMicToggle,
+    /// Play a brief farewell haptic cue over Bluetooth and power off the controller via feature report 0x08.
+    PowerOffController(Sender<Result<(), String>>),
     Shutdown,
+}
+
+struct PendingPowerOff {
+    fire_at: Instant,
+    reply: Sender<Result<(), String>>,
 }
 
 struct ConfigState {
@@ -649,6 +657,18 @@ impl ControllerEngine {
             .map_err(|_| "引擎已停止".to_string())
     }
 
+    /// Play a short farewell haptic pulse and power off the active Bluetooth DualSense controller.
+    pub fn power_off_controller(&self) -> Result<(), String> {
+        let (reply_tx, reply_rx) = crossbeam_channel::bounded(1);
+        self.shared
+            .cmd_tx
+            .send(EngineCommand::PowerOffController(reply_tx))
+            .map_err(|_| "引擎已停止".to_string())?;
+        reply_rx
+            .recv_timeout(Duration::from_secs(3))
+            .map_err(|_| "关闭手柄电源超时".to_string())?
+    }
+
     // MARK: - Audio driver & permissions
 
     /// Read-only driver self-check plus CoreAudio device facts (may block briefly).
@@ -858,6 +878,7 @@ struct EngineState {
     last_usb_coils_error_at: Option<Instant>,
 
     last_mapper_at: Option<Instant>,
+    pending_power_off: Option<PendingPowerOff>,
     next_mic: Instant,
     next_light: Instant,
     next_front: Instant,
@@ -977,6 +998,7 @@ fn engine_main(shared: Arc<EngineShared>, cmd_rx: Receiver<EngineCommand>) {
         usb_coils_retry_at: None,
         last_usb_coils_error_at: None,
         last_mapper_at: None,
+        pending_power_off: None,
         next_mic: now,
         next_light: now,
         next_front: now + FRONT_POLL,
@@ -1051,6 +1073,7 @@ fn engine_main(shared: Arc<EngineShared>, cmd_rx: Receiver<EngineCommand>) {
             st.next_mic = now + MIC_TICK;
         }
         maybe_bt(&mut st, &shared, hid.as_ref(), now);
+        tick_pending_power_off(&mut st, &shared, hid.as_ref(), now);
         let light_due = now >= st.next_light;
         if light_due || st.force_output {
             tick_light_output(&mut st, &shared, hid.as_ref(), now);
@@ -1121,6 +1144,9 @@ fn next_deadline(st: &EngineState, shared: &EngineShared) -> Instant {
     if let Some(at) = st.overlay.deadline() {
         deadline = deadline.min(at);
     }
+    if let Some(pending) = st.pending_power_off.as_ref() {
+        deadline = deadline.min(pending.fire_at);
+    }
     deadline
 }
 
@@ -1173,6 +1199,10 @@ fn handle_command(
             st.binding_mic_toggle = false;
             st.next_mic = now;
             st.next_light = now;
+            false
+        }
+        EngineCommand::PowerOffController(reply) => {
+            begin_power_off(st, shared, hid, now, reply);
             false
         }
         EngineCommand::Shutdown => true,
@@ -1395,6 +1425,9 @@ fn handle_disconnected(
     st.dual_link_bt = false;
     st.bt_link_active = false;
     shared.clients.set_link(false, false);
+    if let Some(pending) = st.pending_power_off.take() {
+        let _ = pending.reply.send(Ok(()));
+    }
 
     st.next_mic = now;
     st.next_light = now;
@@ -1423,7 +1456,7 @@ fn handle_input_report(
     };
     sync_desktop(st, shared, now);
     st.last_input = Some(state.clone());
-    if st.passthrough_active {
+    if st.passthrough_active || st.pending_power_off.is_some() {
         return;
     }
 
@@ -2406,6 +2439,9 @@ fn cleanup(st: &mut EngineState, shared: &EngineShared, hid: Option<&HidManager>
     if let Some(mut monitor) = st.mouse_monitor.take() {
         monitor.stop();
     }
+    if let Some(pending) = st.pending_power_off.take() {
+        let _ = pending.reply.send(Err("应用正在退出".to_string()));
+    }
     st.usb_monitor.stop();
     let _ = st.pin.restore();
     shared.xpc_audio.capture("idle");
@@ -2416,4 +2452,125 @@ fn cleanup(st: &mut EngineState, shared: &EngineShared, hid: Option<&HidManager>
     if let Some(manager) = hid {
         manager.set_passthrough(false);
     }
+}
+
+/// Begin powering off the active Bluetooth DualSense: cleanly release inputs/mic/HUD,
+/// pump a brief farewell haptic cue (`MicClose`), and arm the `0x08` power-off feature report.
+fn begin_power_off(
+    st: &mut EngineState,
+    shared: &EngineShared,
+    hid: Option<&HidManager>,
+    now: Instant,
+    reply: Sender<Result<(), String>>,
+) {
+    if st.pending_power_off.is_some() {
+        let _ = reply.send(Ok(()));
+        return;
+    }
+    if !st.connected {
+        let _ = reply.send(Err("手柄未连接".to_string()));
+        return;
+    }
+    if st.transport != Some(Transport::Bluetooth) {
+        let _ = reply.send(Err(
+            "仅蓝牙连接时支持关闭手柄电源，有线连接请直接拔下 USB 线".to_string(),
+        ));
+        return;
+    }
+    let Some(manager) = hid else {
+        let _ = reply.send(Err("HID 未就绪".to_string()));
+        return;
+    };
+
+    // Release all held desktop inputs, HUD overlay, cursor boost and microphone immediately.
+    let events = st.mapper.release_all();
+    execute_mapper_events(st, shared, events, now);
+    st.injector.release_all();
+    restore_cursor_boost(st);
+    if st.overlay.is_engaged() || st.overlay.deadline().is_some() {
+        st.overlay = OverlayGate::new();
+        *shared.latest_overlay.write() = None;
+        overlay::order_out(&shared.app);
+    }
+    st.binding_mic_hold = false;
+    st.binding_mic_toggle = false;
+    shared.manual_mic.store(false, Ordering::Relaxed);
+    st.mic_policy.reset();
+    st.mic_open = false;
+    st.mic_reason = MicReason::None;
+    if st.bt_link_active && st.composer.microphone {
+        let packet = build_bt_mic_control(false, st.composer.take_counter());
+        let _ = manager.write_bt_raw(0x32, &packet);
+        st.composer.microphone = false;
+    }
+    shared.xpc_audio.capture("idle");
+    if st.pin.is_pinned() {
+        let _ = st.pin.restore();
+    }
+    if st.passthrough_active {
+        manager.set_passthrough(false);
+        st.passthrough_active = false;
+    }
+
+    // Release adaptive triggers right away and queue a brief descending tactile farewell cue.
+    st.previews = [None, None];
+    st.output
+        .set_trigger(TriggerSide::Left, &TriggerEffectConfig::Off);
+    st.output
+        .set_trigger(TriggerSide::Right, &TriggerEffectConfig::Off);
+    st.force_output = true;
+    st.next_light = now;
+
+    let delay = if st.prefs.haptic_enabled && st.bt_link_active {
+        play_haptic(st, shared, HapticCue::MicClose);
+        st.next_slot = now;
+        Duration::from_millis(165)
+    } else {
+        Duration::from_millis(35)
+    };
+
+    info!("scheduled Bluetooth DualSense power-off after {} ms farewell cue", delay.as_millis());
+    st.pending_power_off = Some(PendingPowerOff {
+        fire_at: now + delay,
+        reply,
+    });
+}
+
+fn tick_pending_power_off(
+    st: &mut EngineState,
+    _shared: &EngineShared,
+    hid: Option<&HidManager>,
+    now: Instant,
+) {
+    let due = st
+        .pending_power_off
+        .as_ref()
+        .is_some_and(|pending| now >= pending.fire_at);
+    if !due {
+        return;
+    }
+    let Some(pending) = st.pending_power_off.take() else {
+        return;
+    };
+    if !st.connected || st.transport != Some(Transport::Bluetooth) {
+        let _ = pending.reply.send(Ok(()));
+        return;
+    }
+    let Some(manager) = hid else {
+        let _ = pending.reply.send(Err("HID 未就绪".to_string()));
+        return;
+    };
+
+    // Best-effort dark/neutral report before issuing Bluetooth control power-off (0x08).
+    st.output.reset_for_passthrough();
+    let release = st.output.passthrough_release_report();
+    let _ = manager.write_output(&release);
+
+    let report = build_bt_power_off_feature_report();
+    let result = manager.write_bt_feature(BT_POWER_OFF_FEATURE_REPORT_ID, &report);
+    match &result {
+        Ok(()) => info!("sent Bluetooth DualSense power-off feature report (0x08)"),
+        Err(error) => warn!(%error, "Bluetooth DualSense power-off failed"),
+    }
+    let _ = pending.reply.send(result);
 }

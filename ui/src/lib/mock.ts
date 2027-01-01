@@ -241,6 +241,14 @@ export function mockPreviewTrigger(side: TriggerSide, _effect: TriggerEffectConf
   mockPress(input, true)
   setTimeout(() => mockPress(input, false), 900)
 }
+export async function mockPowerOffController(): Promise<void> {
+  if (scenario.link !== 'bluetooth') {
+    throw new Error('仅蓝牙连接时支持关闭手柄电源，有线连接请直接拔下 USB 线')
+  }
+  await wait(240)
+  scenario.link = 'none'
+  latest = { ...latest, connected: false, transport: null, dual_link_bt_coils: false, fast_link_7_5ms: false, mic_open: false }
+}
 export async function mockInstallAudioDriver(): Promise<string> {
   await wait(1400)
   scenario.driverInstalled = true

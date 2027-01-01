@@ -19,6 +19,7 @@
 
 pub mod audio_devices;
 pub mod cursor_scale;
+pub mod dialog;
 pub mod front_app;
 pub mod hid;
 pub mod input;

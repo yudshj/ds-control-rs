@@ -69,6 +69,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
         None::<&str>,
     )?;
     let mic_item = MenuItem::with_id(app, "tray-mic", "手动开麦/闭麦", true, None::<&str>)?;
+    let power_off_item = MenuItem::with_id(app, "tray-power-off", "关闭手柄电源…", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "tray-quit", "退出 DS Control RS", true, None::<&str>)?;
     let separator_one = PredefinedMenuItem::separator(app)?;
     let separator_two = PredefinedMenuItem::separator(app)?;
@@ -79,6 +80,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
             &separator_one,
             &desktop_item,
             &mic_item,
+            &power_off_item,
             &separator_two,
             &quit_item,
         ],
@@ -101,6 +103,47 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
             } else if event.id() == "tray-mic" {
                 if let Some(engine) = app.try_state::<Arc<ControllerEngine>>() {
                     engine.toggle_manual_mic();
+                }
+            } else if event.id() == "tray-power-off" {
+                if let Some(engine) = app.try_state::<Arc<ControllerEngine>>() {
+                    let engine = Arc::clone(engine.inner());
+                    let prefs = engine.preferences();
+                    let zh = !matches!(prefs.language, ds_core::config::Language::En);
+                    let status = engine.get_live_status();
+                    if !status.connected {
+                        mac::dialog::show_notice(
+                            zh,
+                            if zh { "手柄未连接" } else { "No controller connected" },
+                            if zh {
+                                "当前没有已连接的蓝牙 DualSense 手柄。"
+                            } else {
+                                "Connect a DualSense controller over Bluetooth first."
+                            },
+                        );
+                    } else if status.transport != Some(ds_core::protocol::Transport::Bluetooth) {
+                        mac::dialog::show_notice(
+                            zh,
+                            if zh { "有线模式无法关机" } else { "Unavailable over USB" },
+                            if zh {
+                                "仅蓝牙连接时支持关闭手柄电源，有线连接请直接拔下 USB 线。"
+                            } else {
+                                "Powering off is only supported over Bluetooth. Unplug the USB cable to turn off a wired controller."
+                            },
+                        );
+                    } else if mac::dialog::confirm_power_off(zh) {
+                        let app_handle = app.clone();
+                        std::thread::spawn(move || {
+                            if let Err(error) = engine.power_off_controller() {
+                                let _ = app_handle.run_on_main_thread(move || {
+                                    mac::dialog::show_notice(
+                                        zh,
+                                        if zh { "关闭手柄电源失败" } else { "Could not power off controller" },
+                                        &error,
+                                    );
+                                });
+                            }
+                        });
+                    }
                 }
             } else if event.id() == "tray-quit" {
                 if let Some(engine) = app.try_state::<Arc<ControllerEngine>>() {
@@ -179,6 +222,7 @@ pub fn run() {
             commands::set_manual_mic,
             commands::test_haptic,
             commands::preview_trigger,
+            commands::power_off_controller,
             commands::install_audio_driver,
             commands::clean_legacy_driver,
             commands::reset_defaults,

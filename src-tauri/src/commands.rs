@@ -127,6 +127,17 @@ pub async fn preview_trigger(
     state.preview_trigger(side, effect)
 }
 
+/// Play a brief farewell haptic cue and power off the connected Bluetooth DualSense controller.
+#[tauri::command]
+pub async fn power_off_controller(
+    state: State<'_, Arc<ControllerEngine>>,
+) -> Result<(), String> {
+    let engine = Arc::clone(&state);
+    tauri::async_runtime::spawn_blocking(move || engine.power_off_controller())
+        .await
+        .map_err(|error| format!("关闭手柄电源失败：{error}"))?
+}
+
 /// Install/reinstall the privileged Bluetooth audio helper (prompts for admin rights).
 #[tauri::command]
 pub async fn install_audio_driver(

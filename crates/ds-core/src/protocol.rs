@@ -550,6 +550,27 @@ pub fn build_usb_unlock_report() -> [u8; USB_OUTPUT_REPORT_LENGTH] {
     report
 }
 
+/// Bluetooth control feature report ID (`0x08`, 47 bytes including 4-byte CRC-32).
+pub const BT_POWER_OFF_FEATURE_REPORT_ID: u8 = 0x08;
+/// Total byte length of the DualSense Bluetooth control feature report (`0x08`).
+pub const BT_POWER_OFF_FEATURE_REPORT_LEN: usize = 47;
+/// CRC-32 seed prefix byte used by DualSense Bluetooth feature reports (`0x53`).
+pub const BT_FEATURE_CRC_PREFIX: u8 = 0x53;
+/// Command byte in feature report `0x08` that disconnects Bluetooth and powers off the controller.
+pub const BT_CONTROL_POWER_OFF: u8 = 0x02;
+
+/// Build the 47-byte Bluetooth feature report (`0x08`) that instructs DualSense / DualSense Edge
+/// firmware to disconnect Bluetooth and power off immediately (preserving host pairing).
+pub fn build_bt_power_off_feature_report() -> [u8; BT_POWER_OFF_FEATURE_REPORT_LEN] {
+    let mut report = [0u8; BT_POWER_OFF_FEATURE_REPORT_LEN];
+    report[0] = BT_POWER_OFF_FEATURE_REPORT_ID;
+    report[1] = BT_CONTROL_POWER_OFF;
+    let crc_offset = BT_POWER_OFF_FEATURE_REPORT_LEN - 4;
+    let crc = crc32_dualsense(BT_FEATURE_CRC_PREFIX, &report[..crc_offset]);
+    report[crc_offset..].copy_from_slice(&crc32_bytes_le(crc));
+    report
+}
+
 /// Seal the CRC-32 of a Bluetooth report in place: the last four bytes become the little-endian
 /// CRC-32 of `0xa2` followed by all bytes before them. Works for 78-byte `0x31`/`0x32` audio
 /// reports and 142-byte `0x32` microphone control packets alike.
@@ -870,6 +891,17 @@ mod tests {
         assert_eq!(report[0], 0x02);
         assert_eq!(report[1], 0x01);
         assert!(report[2..].iter().all(|&b| b == 0));
+    }
+
+    #[test]
+    fn bt_power_off_feature_report_has_valid_header_and_feature_crc() {
+        let report = build_bt_power_off_feature_report();
+        assert_eq!(report.len(), 47);
+        assert_eq!(report[0], 0x08);
+        assert_eq!(report[1], 0x02);
+        assert!(report[2..43].iter().all(|&b| b == 0));
+        let expected = crc32_dualsense(0x53, &report[..43]);
+        assert_eq!(&report[43..47], &expected.to_le_bytes());
     }
 
     #[test]
