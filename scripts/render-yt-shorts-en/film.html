@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>DS Control RS · YouTube Shorts 3D film (English)</title>
+<!-- render.mjs opens this page and calls __seek(frame). -->
+<script type="importmap">{ "imports": { "three": "./package/build/three.module.js", "three/addons/": "./package/examples/jsm/" } }</script>
+<style>
+@font-face { font-family: Inter; src: url(Inter.woff2); font-weight: 100 900 }
+:root { --ice: #62B8FF }
+* { box-sizing: border-box; margin: 0 }
+html, body { background: #05070C; overflow: hidden }
+#film { position: relative; overflow: hidden; color: #fff; font-family: Inter, sans-serif; font-feature-settings: 'tnum' 0; -webkit-font-smoothing: antialiased }
+#film > * { position: absolute }
+canvas#gl { left: 0; top: 0; width: 100%; height: 100% }
+.abs { position: absolute; white-space: nowrap }
+.title { left: 80px; top: 200px; font-size: 104px; line-height: 1.14; font-weight: 900; letter-spacing: -.01em; text-shadow: 0 4px 40px rgb(0 0 0 / .55); white-space: nowrap }
+.glass { border-radius: 28px; background: rgb(16 20 30 / .78); backdrop-filter: blur(28px); box-shadow: 0 24px 60px rgb(0 0 0 / .45) }
+.glass::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; background: linear-gradient(rgb(255 255 255 / .28), rgb(255 255 255 / .06) 45%, rgb(98 184 255 / .24)); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0) }
+#shade { left: 0; top: 1270px; width: 1080px; height: 650px; background: linear-gradient(transparent, rgb(2 5 11 / .12) 8%, rgb(2 5 11 / .42) 18%, rgb(2 5 11 / .66) 28%, rgb(2 5 11 / .72)) }
+#sub { left: 0; width: 1080px; top: 1404px; text-align: center; font-size: 60px; line-height: 76px; font-weight: 750; letter-spacing: -.012em; text-shadow: 0 2px 14px rgb(0 0 0 / .8); white-space: nowrap }
+#sub b { color: var(--ice); font-weight: 800 }
+svg { overflow: visible }
+.key { display: grid; place-items: center; border-radius: 50%; background: rgb(255 255 255 / .07); border: 2px solid rgb(255 255 255 / .22) }
+.pill { position: absolute; border-radius: 999px; display: flex; align-items: center; justify-content: center; white-space: nowrap }
+.cap { display: inline-grid; place-items: center; min-width: 62px; height: 46px; padding: 0 12px; border-radius: 12px; background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .16); font-size: 27px; font-weight: 650; color: #d6e2f4; letter-spacing: .02em }
+#silk { left: 40px; top: 1515px; width: 1000px; height: 185.2px }
+#silk svg { display: block; width: 100%; height: 100%; fill: none; stroke-linecap: round; stroke-linejoin: round }
+#silk svg * { stroke-width: calc(var(--w, 1.3) * var(--u) * 1px) }
+#silk text { stroke: none; text-anchor: middle; dominant-baseline: central; fill: url(#ts-w); font-family: Inter; font-weight: 650 }
+#silk .k1 { stroke: url(#ts-m); --w: 1.65 } #silk .k2 { stroke: #aab6ca; opacity: .56; --w: 1 } #silk .k3 { stroke: #aab6ca; opacity: .45; --w: .85 }
+#silk .bust { stroke: url(#ts-p) }
+#silk .silk1 { stroke: url(#ts-s); --w: 1.75 } #silk .silk2 { stroke: url(#ts-t); --w: .92 } #silk .silk1.bloom { filter: url(#ts-b); --w: 4.5; opacity: .68 }
+#silk .out { stroke: url(#ts-o); --w: 1.28 } #silk .o2 { --w: .8; opacity: .58 } #silk .out.bloom { filter: url(#ts-b); --w: 4.5; opacity: .52 }
+#silk .l2g { fill: #62b8ff; opacity: .2; stroke: none } #silk .l2s { stroke: #7cc5ff }
+#silk .lampg { stroke: #62b8ff; opacity: .26; --w: 7.5 } #silk .lamp { stroke: #7cc5ff; --w: 1.7 }
+#silk .logo { fill: rgb(255 255 255 / .24); stroke: none } #silk .led { fill: #a9dbff; stroke: none } #silk .ledg { fill: url(#ts-led); stroke: none }
+#silk .halo { filter: blur(8px); opacity: .65; fill: #62b8ff }
+</style>
+<div id="film"></div>
+<script src="data.js"></script>
+<script src="cues.js"></script>
+<script type="module" src="film.js"></script>
+</html>
