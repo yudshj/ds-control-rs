@@ -16,8 +16,12 @@ enum {
     DS5_SHM_SPEAKER_BOUND = 8192, // ~171 ms of mono speaker audio queued at most
     DS5_SHM_MIC_CAPACITY = 32768,
     DS5_SHM_MIC_BOUND = 9600,          // 200 ms of mono mic audio queued at most
-    DS5_MIC_PREBUFFER_FRAMES = 1920,   // 40 ms collected before the first non-silent read after a new
-                                       // session, an attach or an underrun
+    DS5_MIC_PREBUFFER_FRAMES = 5760,   // 120 ms collected before the first non-silent read after a new
+                                       // session, an attach or a long dry spell. On a 7.5 ms link the
+                                       // microphone stream was measured falling up to 100 ms behind.
+    DS5_MIC_DRY_FRAMES = 4800,         // 100 ms of reads that found nothing: the stream stopped, so
+                                       // prebuffer again when it returns
+    DS5_MIC_FADE_FRAMES = 240,         // 5 ms ramp on each side of a gap, so it does not click
     DS5_SPEAKER_WRITE_CHUNK = 256,     // stack buffer frames for the speaker downmix
 };
 

@@ -4,6 +4,8 @@ mod consts;
 mod ffi;
 mod install;
 mod link_rhythm;
+#[cfg(test)]
+mod port_tests;
 mod server;
 mod signing;
 

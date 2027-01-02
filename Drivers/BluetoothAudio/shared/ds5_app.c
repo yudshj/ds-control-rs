@@ -20,6 +20,8 @@ ds5_app *ds5_app_attach(void *mem, size_t size) {
     a->mem = mem;
     ds5_shm_mic_view(mem, &a->mic);
     ds5_shm_speaker_view(mem, &a->speaker);
+    // Mic audio an earlier App process left queued must not reach the next reader.
+    ds5_app_mic_end(a);
     return a;
 }
 
@@ -31,6 +33,11 @@ uint64_t ds5_app_mic_begin(ds5_app *a) {
     uint64_t now = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
     ds5_shm_set_mic_session(a->mem, ds5_ring_write_pos(&a->mic));
     return now;
+}
+
+void ds5_app_mic_end(ds5_app *a) {
+    if (a)
+        ds5_shm_set_mic_session(a->mem, ds5_ring_write_pos(&a->mic));
 }
 
 void ds5_app_mic_write(ds5_app *a, const float *mono, uint32_t frames) {

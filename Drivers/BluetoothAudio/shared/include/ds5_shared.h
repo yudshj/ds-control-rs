@@ -95,8 +95,9 @@ void ds5_port_detach(ds5_port *p);
 // Speaker: interleaved stereo float32 @ 48 kHz -> mono downmix (L+R)/2 * gain (0 when muted) -> +6 dB makeup gain
 // through a tanh soft limiter -> speaker ring.
 void ds5_port_speaker_write(ds5_port *p, const float *stereo, uint32_t frames, float gain, bool mute);
-// Mic: copies up to `frames` mono samples; zero-fills the shortfall; applies the 1920-frame prebuffer after each
-// new mic session or underrun. Returns the number of frames that carried audio.
+// Mic: copies up to `frames` mono samples and zero-fills the shortfall. Audio starts once 120 ms is queued after a
+// new mic session; an underrun leaves a gap only as long as the missing audio, with a short fade on each side.
+// Returns the number of frames that carried audio.
 uint32_t ds5_port_mic_read(ds5_port *p, float *mono, uint32_t frames);
 // Monotonic time (CLOCK_MONOTONIC_RAW ns) of the plug-in's latest mic read that delivered audio; 0 for none yet.
 // The App's CaptureReady needs it to be later than the session start: the HAL is really pulling audio.
@@ -110,6 +111,8 @@ void ds5_app_detach(ds5_app *a);
 // Starts a mic session: the plug-in drops older audio and prebuffers again. Returns the session's start time
 // (CLOCK_MONOTONIC_RAW ns), to compare with ds5_shm_mic_pulled.
 uint64_t ds5_app_mic_begin(ds5_app *a);
+// Ends the mic session: what is still queued is dropped, so the next client to read cannot receive it.
+void ds5_app_mic_end(ds5_app *a);
 void ds5_app_mic_write(ds5_app *a, const float *mono, uint32_t frames);
 uint64_t ds5_app_mic_pulled(ds5_app *a);
 // Speaker: frames queued by the plug-in, and a read of up to `frames` of them. Skip drops everything queued.

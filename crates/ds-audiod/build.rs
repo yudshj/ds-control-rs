@@ -5,6 +5,8 @@ fn main() {
     println!("cargo:rerun-if-changed=src/shim.c");
     println!("cargo:rerun-if-changed=../../Drivers/BluetoothAudio/shared/ds5_shm.c");
     println!("cargo:rerun-if-changed=../../Drivers/BluetoothAudio/shared/ds5_ring.c");
+    println!("cargo:rerun-if-changed=../../Drivers/BluetoothAudio/shared/ds5_port.c");
+    println!("cargo:rerun-if-changed=../../Drivers/BluetoothAudio/shared/ds5_app.c");
     println!("cargo:rerun-if-changed=../../Drivers/BluetoothAudio/shared/include/ds5_shared.h");
     println!("cargo:rerun-if-changed=../../Drivers/BluetoothAudio/shared/include/ds5_shm.h");
     println!("cargo:rerun-if-changed=../../Drivers/BluetoothAudio/shared/include/ds5_ring.h");
@@ -22,6 +24,9 @@ fn main() {
     cc::Build::new()
         .file(shared.join("ds5_shm.c"))
         .file(shared.join("ds5_ring.c"))
+        // The helper does not call these two; they are here for the tests in port_tests.rs.
+        .file(shared.join("ds5_port.c"))
+        .file(shared.join("ds5_app.c"))
         .file(manifest_dir.join("src/shim.c"))
         .include(&include)
         .flag("-std=c11")

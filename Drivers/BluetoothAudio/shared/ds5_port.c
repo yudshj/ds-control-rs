@@ -12,6 +12,8 @@ struct ds5_port {
     // Reader-side state, process-local.
     uint64_t mic_session_seen;
     bool mic_primed;
+    bool mic_gap;      // the previous read ended in silence
+    uint32_t mic_dry;  // frames asked for by consecutive reads that found nothing
 };
 
 ds5_port *ds5_port_attach(void *mem, size_t size) {
@@ -27,6 +29,7 @@ ds5_port *ds5_port_attach(void *mem, size_t size) {
     p->mic_session_seen = ds5_shm_mic_session(mem);
     ds5_ring_skip_to(&p->mic, ds5_ring_write_pos(&p->mic));
     p->mic_primed = false;
+    p->mic_gap = true;
     return p;
 }
 
@@ -63,6 +66,14 @@ void ds5_port_speaker_write(ds5_port *p, const float *stereo, uint32_t frames, f
     }
 }
 
+// Fades the first (in) or last (out) DS5_MIC_FADE_FRAMES of `frames` samples linearly from or to silence.
+static void ramp(float *mono, uint32_t frames, bool in) {
+    uint32_t n = frames < DS5_MIC_FADE_FRAMES ? frames : DS5_MIC_FADE_FRAMES;
+    float *edge = in ? mono : mono + (frames - n);
+    for (uint32_t i = 0; i < n; i++)
+        edge[i] *= (float)(in ? i : n - 1 - i) / (float)n;
+}
+
 uint32_t ds5_port_mic_read(ds5_port *p, float *mono, uint32_t frames) {
     if (!mono || frames == 0)
         return 0;
@@ -76,21 +87,37 @@ uint32_t ds5_port_mic_read(ds5_port *p, float *mono, uint32_t frames) {
         p->mic_session_seen = session;
         ds5_ring_skip_to(&p->mic, session);
         p->mic_primed = false;
+        p->mic_gap = true;
     }
     if (!p->mic_primed) {
         if (ds5_ring_available(&p->mic) < DS5_MIC_PREBUFFER_FRAMES) {
             memset(mono, 0, frames * sizeof *mono);
+            p->mic_gap = true;
             return 0;
         }
         p->mic_primed = true;
+        p->mic_dry = 0;
     }
     uint32_t got = ds5_ring_read(&p->mic, mono, frames);
-    if (got > 0)
+    if (got > 0) {
         atomic_store_explicit(&((ds5_shm_layout *)p->mem)->header.mic_pulled,
                               clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW), memory_order_release);
+        p->mic_dry = 0;
+        if (p->mic_gap)
+            ramp(mono, got, true);
+    }
+    p->mic_gap = got < frames;
     if (got < frames) {
+        // Underrun. Late packets usually arrive together a moment later: keep reading, so the gap is only as
+        // long as the delay and the audio queued behind it deepens the buffer by that much. Prebuffering again
+        // here would add a second gap. Only a stream that has stopped goes back to prebuffering.
+        ramp(mono, got, false);
         memset(mono + got, 0, (frames - got) * sizeof *mono);
-        p->mic_primed = false; // underrun: prebuffer again
+        if (got == 0) {
+            p->mic_dry += frames;
+            if (p->mic_dry >= DS5_MIC_DRY_FRAMES)
+                p->mic_primed = false;
+        }
     }
     return got;
 }
