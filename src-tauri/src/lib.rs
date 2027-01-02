@@ -29,9 +29,18 @@ fn init_logging() {
         .try_init();
 }
 
+/// The web view also reports its own visibility (minimised, covered); these calls cover the
+/// moments it cannot, such as being shown again after its process was suspended.
+fn set_ui_visible(app: &tauri::AppHandle, visible: bool) {
+    if let Some(engine) = app.try_state::<Arc<ControllerEngine>>() {
+        engine.set_ui_visible(visible);
+    }
+}
+
 /// Bring the main window back from hidden/minimized state.
 fn show_main_window(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
+        set_ui_visible(app, true);
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
@@ -52,6 +61,7 @@ fn toggle_main_window(app: &tauri::AppHandle) {
     let visible_and_focused = window.is_visible().unwrap_or(false) && window.is_focused().unwrap_or(false);
     if visible_and_focused {
         let _ = window.hide();
+        set_ui_visible(app, false);
     } else {
         show_main_window(app);
     }
@@ -200,6 +210,7 @@ pub fn run() {
                 if minimize_to_tray {
                     api.prevent_close();
                     let _ = window.hide();
+                    set_ui_visible(window.app_handle(), false);
                 } else {
                     // The hidden overlay window would otherwise keep the app running.
                     if let Some(engine) = window.app_handle().try_state::<Arc<ControllerEngine>>() {
@@ -220,6 +231,7 @@ pub fn run() {
             commands::open_permission_settings,
             commands::set_desktop_enabled,
             commands::set_manual_mic,
+            commands::set_ui_visible,
             commands::test_haptic,
             commands::preview_trigger,
             commands::power_off_controller,

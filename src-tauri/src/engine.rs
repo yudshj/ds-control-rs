@@ -28,7 +28,9 @@ use std::time::{Duration, Instant};
 use crossbeam_channel::{unbounded, Receiver, Sender};
 use ds_core::config::{Binding, InputId, MediaKey, MouseButton, Preferences, Profile, ProfilesConfig};
 use ds_core::haptic::{synthesize_cue, HapticCue};
+use ds_core::idle::{idle_power_off_timeout, is_user_activity, IdleInput, IdleWatch};
 use ds_core::light::{compute_light, LightFrame, LightInput};
+use ds_core::link::{FastLinkGate, LinkCommand, LinkInput};
 use ds_core::loudness::VoiceLoudness;
 use ds_core::mapper::{InputMapper, MapperEvent};
 use ds_core::mic_policy::{MicPolicyEngine, MicPolicyInput, MicReason};
@@ -60,8 +62,9 @@ use crate::mac::usb_coils::{UsbCoilsClient, UsbMicMonitor};
 use crate::mac::xpc_audio::XpcAudio;
 use crate::storage::{self, ConfigBundle, Storage};
 
-/// The status event emitted ~30 times per second for the UI.
+/// The status event emitted ~30 times per second for the UI, while its window is visible.
 pub const STATUS_EVENT: &str = "ds://status";
+pub const MAIN_WINDOW_LABEL: &str = "main";
 /// Snapshot event for the L1 HUD window; sent on changes only.
 pub const L1_OVERLAY_EVENT: &str = "ds://l1-overlay";
 
@@ -361,6 +364,9 @@ struct EngineShared {
     live: RwLock<LiveStatus>,
     latest_overlay: RwLock<Option<OverlaySnapshot>>,
     desktop_enabled: AtomicBool,
+    /// The main window can be seen. Status is only streamed to a window someone can look at:
+    /// a hidden web view is woken by every event and costs far more than the engine itself.
+    ui_visible: AtomicBool,
     manual_mic: AtomicBool,
     hal_lease_active: Arc<AtomicBool>,
     speaker_lease: Arc<AtomicBool>,
@@ -437,6 +443,7 @@ impl ControllerEngine {
             live: RwLock::new(initial_live),
             latest_overlay: RwLock::new(None),
             desktop_enabled,
+            ui_visible: AtomicBool::new(true),
             manual_mic,
             hal_lease_active,
             speaker_lease,
@@ -476,6 +483,15 @@ impl ControllerEngine {
 
     pub fn profiles(&self) -> ProfilesConfig {
         self.shared.config.read().profiles.clone()
+    }
+
+    /// Tell the engine whether the main window can be seen; see `EngineShared::ui_visible`.
+    pub fn set_ui_visible(&self, visible: bool) {
+        let was = self.shared.ui_visible.swap(visible, Ordering::Relaxed);
+        if visible && !was {
+            // Send the status the window missed right away.
+            let _ = self.shared.cmd_tx.send(EngineCommand::Wake);
+        }
     }
 
     pub fn minimize_to_tray(&self) -> bool {
@@ -879,6 +895,10 @@ struct EngineState {
 
     last_mapper_at: Option<Instant>,
     pending_power_off: Option<PendingPowerOff>,
+    /// Counts from the last use of a Bluetooth controller; see `tick_idle_power_off`.
+    idle: IdleWatch,
+    /// Requests the 7.5 ms Bluetooth link and checks that it is in effect.
+    fast_link: FastLinkGate,
     next_mic: Instant,
     next_light: Instant,
     next_front: Instant,
@@ -999,6 +1019,8 @@ fn engine_main(shared: Arc<EngineShared>, cmd_rx: Receiver<EngineCommand>) {
         last_usb_coils_error_at: None,
         last_mapper_at: None,
         pending_power_off: None,
+        idle: IdleWatch::new(now),
+        fast_link: FastLinkGate::new(),
         next_mic: now,
         next_light: now,
         next_front: now + FRONT_POLL,
@@ -1073,6 +1095,8 @@ fn engine_main(shared: Arc<EngineShared>, cmd_rx: Receiver<EngineCommand>) {
             st.next_mic = now + MIC_TICK;
         }
         maybe_bt(&mut st, &shared, hid.as_ref(), now);
+        tick_fast_link(&mut st, &shared, hid.as_ref(), now);
+        tick_idle_power_off(&mut st, &shared, hid.as_ref(), now);
         tick_pending_power_off(&mut st, &shared, hid.as_ref(), now);
         let light_due = now >= st.next_light;
         if light_due || st.force_output {
@@ -1147,6 +1171,9 @@ fn next_deadline(st: &EngineState, shared: &EngineShared) -> Instant {
     if let Some(pending) = st.pending_power_off.as_ref() {
         deadline = deadline.min(pending.fire_at);
     }
+    if let Some(at) = st.fast_link.deadline() {
+        deadline = deadline.min(at);
+    }
     deadline
 }
 
@@ -1177,6 +1204,13 @@ fn handle_command(
             false
         }
         EngineCommand::PreferencesUpdated(prefs) => {
+            // Turning the timer on, or shortening it, must not power off a controller that
+            // has already been idle that long: count from the change.
+            if (prefs.idle_power_off_enabled, prefs.idle_power_off_minutes)
+                != (st.prefs.idle_power_off_enabled, st.prefs.idle_power_off_minutes)
+            {
+                st.idle.touch(now);
+            }
             st.prefs = prefs;
             sync_cursor_boost_preferences(st, shared, now);
             st.next_mic = now;
@@ -1266,6 +1300,7 @@ fn handle_connected(
                 warn!(%error, "could not restore the default input device while switching links");
             }
         }
+        shared.xpc_audio.mic_end();
         shared.xpc_audio.capture("idle");
     }
 
@@ -1320,11 +1355,11 @@ fn handle_connected(
     }
 
     if st.bt_link_active {
+        // `tick_fast_link` asks for the 7.5 ms link once the connection has settled.
         shared.xpc_audio.set_presence(true);
-        shared.xpc_audio.set_link(true);
     } else {
         shared.xpc_audio.set_presence(false);
-        shared.xpc_audio.set_link(false);
+        release_fast_link(st, shared);
         shared.hal_lease_active.store(false, Ordering::Relaxed);
         shared.speaker_lease.store(false, Ordering::Relaxed);
     }
@@ -1389,9 +1424,10 @@ fn handle_disconnected(
     st.binding_mic_hold = false;
     st.binding_mic_toggle = false;
 
+    shared.xpc_audio.mic_end();
     shared.xpc_audio.capture("idle");
     shared.xpc_audio.set_presence(false);
-    shared.xpc_audio.set_link(false);
+    release_fast_link(st, shared);
     st.usb_monitor.stop();
     shared.voice_loudness.lock().reset();
     if st.pin.is_pinned() {
@@ -1455,6 +1491,10 @@ fn handle_input_report(
         return;
     };
     sync_desktop(st, shared, now);
+    // Before the passthrough return: playing a game is use too.
+    if is_user_activity(&state) {
+        st.idle.touch(now);
+    }
     st.last_input = Some(state.clone());
     if st.passthrough_active || st.pending_power_off.is_some() {
         return;
@@ -1467,6 +1507,10 @@ fn handle_input_report(
     st.last_mapper_at = Some(now);
 
     let output = st.mapper.process(&state, &st.active_profile, dt);
+    // A push just past the deadzone moves the pointer without reaching the raw thresholds.
+    if !output.events.is_empty() {
+        st.idle.touch(now);
+    }
     let previous_hold = st.binding_mic_hold;
     let previous_toggle = st.binding_mic_toggle;
     st.binding_mic_hold = output.binding_mic_hold;
@@ -1994,7 +2038,8 @@ fn tick_mic(
     hid: Option<&HidManager>,
     now: Instant,
 ) {
-    if !st.connected {
+    // While a power-off is under way the microphone it just closed must stay closed.
+    if !st.connected || st.pending_power_off.is_some() {
         return;
     }
     let manual_open = shared.manual_mic.load(Ordering::Relaxed);
@@ -2108,6 +2153,8 @@ fn tick_mic(
 }
 
 fn send_bt_mic_enable(st: &mut EngineState, shared: &EngineShared, hid: Option<&HidManager>) {
+    // Before the writes: they block, and the controller may answer with audio meanwhile.
+    let _ = shared.xpc_audio.mic_begin();
     let audio_config = build_bt_audio_config();
     if let Some(manager) = hid {
         if let Err(error) = manager.write_bt_raw(0x31, &audio_config) {
@@ -2121,7 +2168,6 @@ fn send_bt_mic_enable(st: &mut EngineState, shared: &EngineShared, hid: Option<&
         }
     }
     st.composer.microphone = true;
-    let _ = shared.xpc_audio.mic_begin();
     shared.xpc_audio.capture("capturing");
 }
 
@@ -2150,6 +2196,7 @@ fn close_mic_input(st: &mut EngineState, shared: &EngineShared, hid: Option<&Hid
             }
         }
         st.composer.microphone = false;
+        shared.xpc_audio.mic_end();
         shared.xpc_audio.capture("idle");
     } else {
         st.usb_monitor.stop();
@@ -2327,7 +2374,10 @@ fn build_live_status(st: &EngineState, shared: &EngineShared) -> LiveStatus {
         dual_link_bt_coils: st.connected && st.dual_link_bt,
         battery: input.map_or(0, |state| state.battery),
         charging: input.is_some_and(|state| state.charging),
-        fast_link_7_5ms: st.connected && st.bt_link_active && shared.xpc_audio.is_connected(),
+        fast_link_7_5ms: st.connected
+            && st.bt_link_active
+            && st.fast_link.is_fast()
+            && shared.xpc_audio.is_connected(),
         desktop_enabled: shared.desktop_enabled.load(Ordering::Relaxed),
         active_profile_name: st.active_profile_name.clone(),
         front_app_bundle_id: st.front_bundle.clone(),
@@ -2414,7 +2464,10 @@ fn tick_overlay(st: &mut EngineState, shared: &EngineShared, now: Instant) {
 fn emit_status(st: &mut EngineState, shared: &EngineShared) {
     let status = build_live_status(st, shared);
     *shared.live.write() = status.clone();
-    if let Err(error) = shared.app.emit(STATUS_EVENT, &status) {
+    if !shared.ui_visible.load(Ordering::Relaxed) {
+        return;
+    }
+    if let Err(error) = shared.app.emit_to(MAIN_WINDOW_LABEL, STATUS_EVENT, &status) {
         debug!(%error, "could not emit live status");
     }
 }
@@ -2444,9 +2497,10 @@ fn cleanup(st: &mut EngineState, shared: &EngineShared, hid: Option<&HidManager>
     }
     st.usb_monitor.stop();
     let _ = st.pin.restore();
+    shared.xpc_audio.mic_end();
     shared.xpc_audio.capture("idle");
     shared.xpc_audio.set_presence(false);
-    shared.xpc_audio.set_link(false);
+    release_fast_link(st, shared);
     shared.voice_loudness.lock().reset();
     st.usb_coils.shutdown();
     if let Some(manager) = hid {
@@ -2503,14 +2557,13 @@ fn begin_power_off(
         let _ = manager.write_bt_raw(0x32, &packet);
         st.composer.microphone = false;
     }
+    shared.xpc_audio.mic_end();
     shared.xpc_audio.capture("idle");
     if st.pin.is_pinned() {
         let _ = st.pin.restore();
     }
-    if st.passthrough_active {
-        manager.set_passthrough(false);
-        st.passthrough_active = false;
-    }
+    // Game passthrough stays as it is: writes do not need the seize, and if the power-off
+    // fails the game must still have the controller.
 
     // Release adaptive triggers right away and queue a brief descending tactile farewell cue.
     st.previews = [None, None];
@@ -2534,6 +2587,59 @@ fn begin_power_off(
         fire_at: now + delay,
         reply,
     });
+}
+
+/// Keep the Bluetooth link at 7.5 ms: ask for it, check that it took effect, ask again if not.
+fn tick_fast_link(
+    st: &mut EngineState,
+    shared: &EngineShared,
+    hid: Option<&HidManager>,
+    now: Instant,
+) {
+    let input = LinkInput {
+        wanted: st.connected && st.bt_link_active && shared.xpc_audio.is_connected(),
+        reports: hid.map_or(0, HidManager::bt_report_count),
+    };
+    let before = st.fast_link.status();
+    match st.fast_link.tick(now, input) {
+        Some(LinkCommand::Hold) => shared.xpc_audio.set_link(true),
+        Some(LinkCommand::Release) => shared.xpc_audio.set_link(false),
+        None => {}
+    }
+    let after = st.fast_link.status();
+    if after != before {
+        let rate = st.fast_link.last_rate().map_or(-1.0, f64::round);
+        info!(from = ?before, to = ?after, reports_per_second = rate, "Bluetooth link");
+    }
+}
+
+fn release_fast_link(st: &mut EngineState, shared: &EngineShared) {
+    st.fast_link.release();
+    shared.xpc_audio.set_link(false);
+}
+
+/// Power a Bluetooth controller off once it has been left unused for the configured time.
+/// A USB connection, an open microphone and a playing speaker all hold the countdown at zero.
+fn tick_idle_power_off(
+    st: &mut EngineState,
+    shared: &EngineShared,
+    hid: Option<&HidManager>,
+    now: Instant,
+) {
+    let input = IdleInput {
+        eligible: st.connected
+            && st.transport == Some(Transport::Bluetooth)
+            && st.pending_power_off.is_none(),
+        busy: st.mic_open || st.speaker_active,
+        timeout: idle_power_off_timeout(st.prefs.idle_power_off_enabled, st.prefs.idle_power_off_minutes),
+    };
+    if !st.idle.tick(now, input) {
+        return;
+    }
+    info!(minutes = st.prefs.idle_power_off_minutes, "controller idle; powering it off");
+    // Nobody waits for the result; `tick_pending_power_off` logs it.
+    let (reply, _) = crossbeam_channel::bounded(1);
+    begin_power_off(st, shared, hid, now, reply);
 }
 
 fn tick_pending_power_off(
@@ -2570,7 +2676,16 @@ fn tick_pending_power_off(
     let result = manager.write_bt_feature(BT_POWER_OFF_FEATURE_REPORT_ID, &report);
     match &result {
         Ok(()) => info!("sent Bluetooth DualSense power-off feature report (0x08)"),
-        Err(error) => warn!(%error, "Bluetooth DualSense power-off failed"),
+        Err(error) => {
+            warn!(%error, "Bluetooth DualSense power-off failed");
+            // The controller is still on: give it back its triggers and light.
+            if !st.passthrough_active {
+                apply_profile_triggers(st);
+            }
+            st.last_written = None;
+            st.force_output = true;
+            st.next_light = now;
+        }
     }
     let _ = pending.reply.send(result);
 }

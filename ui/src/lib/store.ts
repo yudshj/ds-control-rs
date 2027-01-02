@@ -267,15 +267,19 @@ export function connect(): () => void {
         if (!prefsSaver.pending) setPrefs(p)
       }, () => undefined)
   }
-  const onHide = () => {
-    if (document.visibilityState === 'hidden') void flushSaves()
+  const onVisibility = () => {
+    const visible = document.visibilityState === 'visible'
+    if (!visible) void flushSaves()
+    // The backend stops streaming status to a window nobody can see.
+    void api.setUiVisible(visible).then(() => (visible ? refreshLive() : undefined)).catch(() => undefined)
   }
+  onVisibility()
   window.addEventListener('focus', onFocus)
-  document.addEventListener('visibilitychange', onHide)
+  document.addEventListener('visibilitychange', onVisibility)
   return () => {
     closed = true
     stop?.()
     window.removeEventListener('focus', onFocus)
-    document.removeEventListener('visibilitychange', onHide)
+    document.removeEventListener('visibilitychange', onVisibility)
   }
 }

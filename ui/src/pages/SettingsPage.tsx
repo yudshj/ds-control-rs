@@ -4,7 +4,7 @@ import { api, errorMessage, isTauriEnv } from '../lib/api'
 import type { PermissionKind } from '../lib/api'
 import { useT } from '../lib/i18n'
 import { app, applyBundle, attempt, flushSaves, refreshPermissions, toast, updatePrefs } from '../lib/store'
-import { Button, Card, Dialog, Dot, Page, Row, Segmented, Switch, Tag } from '../components/ui'
+import { Button, Card, Dialog, Dot, Page, Row, Segmented, SliderRow, Switch, Tag } from '../components/ui'
 
 export function SettingsPage() {
   const t = useT()
@@ -33,9 +33,38 @@ export function SettingsPage() {
           <Switch label={t('关闭窗口后留在菜单栏', 'Stay in the menu bar when closed')} checked={tray} onChange={(minimize_to_tray) => updatePrefs({ minimize_to_tray })} />
         </Row>
       </Card>
+      <IdlePowerOffCard />
       <PermissionsCard />
       <ConfigCard />
     </Page>
+  )
+}
+
+function IdlePowerOffCard() {
+  const t = useT()
+  const on = app.use((s) => s.prefs.idle_power_off_enabled)
+  const minutes = app.use((s) => s.prefs.idle_power_off_minutes)
+  const title = t('空闲自动关闭手柄', 'Power off when idle')
+  return (
+    <Card
+      title={title}
+      hint={t('蓝牙手柄一段时间没有操作后自动关机，短按 PS 键重新连接。', 'Turns a Bluetooth controller off after it has been left unused. Press the PS button to reconnect.')}
+      trailing={<Switch label={title} checked={on} onChange={(idle_power_off_enabled) => updatePrefs({ idle_power_off_enabled })} />}
+    >
+      <div className="border-t border-white/[0.055] py-1">
+        <SliderRow
+          disabled={!on}
+          label={t('空闲时间', 'Idle time')}
+          hint={t('麦克风或扬声器在用时不会关机；USB 连接时不生效。', 'Never while the microphone or speaker is in use, and not over USB.')}
+          display={t(`${minutes} 分钟`, `${minutes} min`)}
+          value={minutes}
+          min={1}
+          max={60}
+          step={1}
+          onChange={(value) => updatePrefs({ idle_power_off_minutes: Math.round(value) })}
+        />
+      </div>
+    </Card>
   )
 }
 

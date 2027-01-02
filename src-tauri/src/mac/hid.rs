@@ -151,6 +151,19 @@ impl HidManager {
         }
     }
 
+    /// Reports received so far over the controller's Bluetooth link, microphone
+    /// frames included. Their rate shows the link interval actually in effect.
+    pub fn bt_report_count(&self) -> u64 {
+        #[cfg(target_os = "macos")]
+        {
+            self.inner.bt_report_count()
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            0
+        }
+    }
+
     /// Release (true) or retake (false) the active controller's seize for game
     /// passthrough. Blocks briefly until the HID thread has applied the change.
     pub fn set_passthrough(&self, passthrough: bool) {
@@ -195,6 +208,7 @@ mod macos {
     };
     use core_foundation::string::{CFString, CFStringRef};
     use crossbeam_channel::Sender;
+    use ds_core::idle::is_moving;
     use ds_core::protocol::{
         is_bt_mic_packet, is_bt_short_report, parse_bt_input, parse_calibration, parse_usb_input,
         seal_bt_packet, wrap_bt_output, ImuCalibration, Transport,
@@ -204,7 +218,7 @@ mod macos {
     use std::ffi::c_void;
     use std::os::raw::c_int;
     use std::ptr;
-    use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
     use std::sync::mpsc::{self, SyncSender};
     use std::sync::{Arc, OnceLock, Weak};
     use std::thread::{self, JoinHandle, ThreadId};
@@ -474,6 +488,14 @@ mod macos {
             }
         }
 
+        /// Whether `key` is the active controller's Bluetooth link, in use or held back.
+        fn is_bt_link(&self, key: u64) -> bool {
+            self.active.as_ref().is_some_and(|active| {
+                (active.transport == Transport::Bluetooth && active.active_key == key)
+                    || active.companion_bt_key == Some(key)
+            })
+        }
+
         /// Choose the link to use for one controller: USB wins over Bluetooth;
         /// when USB is active, a present Bluetooth link becomes the held twin.
         fn pick_active(&self, identity: &str) -> Option<ActiveController> {
@@ -623,6 +645,8 @@ mod macos {
         passthrough: AtomicBool,
         running: AtomicBool,
         output_seq: AtomicU8,
+        /// See `HidManager::bt_report_count`.
+        bt_reports: AtomicU64,
         state: Mutex<HidThreadState>,
         /// Serialises device open/close/seize changes with writes; always
         /// locked before `route` (and after `state` when both are held).
@@ -1182,11 +1206,17 @@ mod macos {
                 (self.mic_cb)(bytes);
                 let mut state = self.state.lock();
                 state.last_mic = Some(Instant::now());
+                if state.is_bt_link(key) {
+                    self.bt_reports.fetch_add(1, Ordering::Relaxed);
+                }
                 return;
             }
 
             let now = Instant::now();
             let mut state = self.state.lock();
+            if transport == Transport::Bluetooth && state.is_bt_link(key) {
+                self.bt_reports.fetch_add(1, Ordering::Relaxed);
+            }
             let (active_transport, active_dual_link) = {
                 let Some(active) = state.active.as_ref() else {
                     return;
@@ -1251,12 +1281,7 @@ mod macos {
             };
             if let Some(input) = parsed {
                 state.held = !input.buttons.is_empty();
-                state.moving = input.left_x.abs() > 0.18
-                    || input.left_y.abs() > 0.18
-                    || input.right_x.abs() > 0.18
-                    || input.right_y.abs() > 0.18
-                    || input.l2 > 0.06
-                    || input.r2 > 0.06;
+                state.moving = is_moving(&input);
             }
             drop(state);
             let _ = self.event_tx.send(HidEvent::InputReport {
@@ -1835,6 +1860,7 @@ mod macos {
                 passthrough: AtomicBool::new(false),
                 running: AtomicBool::new(true),
                 output_seq: AtomicU8::new(0),
+                bt_reports: AtomicU64::new(0),
                 state: Mutex::new(HidThreadState::new(Instant::now())),
                 device_lock: Mutex::new(()),
                 route: Mutex::new(RouteSnapshot::default()),
@@ -1882,6 +1908,10 @@ mod macos {
 
         pub(super) fn write_bt_feature(&self, report_id: u8, packet: &[u8]) -> Result<(), String> {
             self.shared.write_bt_feature(report_id, packet)
+        }
+
+        pub(super) fn bt_report_count(&self) -> u64 {
+            self.shared.bt_reports.load(Ordering::Relaxed)
         }
 
         pub(super) fn set_passthrough(&self, passthrough: bool) {

@@ -98,6 +98,16 @@ pub async fn set_desktop_enabled(
     Ok(())
 }
 
+/// The main window became visible or hidden; status is streamed only while it is visible.
+#[tauri::command]
+pub async fn set_ui_visible(
+    state: State<'_, Arc<ControllerEngine>>,
+    visible: bool,
+) -> Result<(), String> {
+    state.set_ui_visible(visible);
+    Ok(())
+}
+
 /// Set the explicit manual microphone override.
 #[tauri::command]
 pub async fn set_manual_mic(

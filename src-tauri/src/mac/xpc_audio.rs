@@ -107,6 +107,7 @@ mod imp {
         fn ds5_app_attach(mem: *mut c_void, size: usize) -> *mut c_void;
         fn ds5_app_detach(app: *mut c_void);
         fn ds5_app_mic_begin(app: *mut c_void) -> u64;
+        fn ds5_app_mic_end(app: *mut c_void);
         fn ds5_app_mic_write(app: *mut c_void, mono: *const f32, frames: u32);
         fn ds5_app_mic_pulled(app: *mut c_void) -> u64;
         fn ds5_app_speaker_available(app: *mut c_void) -> u32;
@@ -538,6 +539,73 @@ mod imp {
     struct MicState {
         decoder: Option<MicDecoder>,
         scratch: Vec<f32>,
+        arrivals: MicArrivals,
+    }
+
+    /// How evenly one session's microphone reports arrived. The controller sends one every
+    /// 10 ms; the plug-in's buffer has to cover the longest wait. Logged when the session ends.
+    #[derive(Default)]
+    struct MicArrivals {
+        first: Option<Instant>,
+        last: Option<Instant>,
+        /// Decoded and concealed audio written, in 48 kHz frames.
+        frames: u64,
+        /// Least and most the stream has been behind real time, in milliseconds: time since
+        /// the first report minus audio written. Their difference is the buffer depth a
+        /// reader needs to play the session without a gap.
+        behind: Option<(f64, f64)>,
+        reports: u32,
+        concealed: u32,
+        resets: u32,
+        longest: Duration,
+        over_30_ms: u32,
+        over_60_ms: u32,
+    }
+
+    impl MicArrivals {
+        fn note(&mut self, now: Instant, stats: MicDecodeStats, frames: usize) {
+            let first = *self.first.get_or_insert(now);
+            self.frames += frames as u64;
+            let behind = now.saturating_duration_since(first).as_secs_f64() * 1000.0 - self.frames as f64 / 48.0;
+            self.behind = Some(match self.behind {
+                Some((least, most)) => (least.min(behind), most.max(behind)),
+                None => (behind, behind),
+            });
+            if let Some(last) = self.last {
+                let wait = now.saturating_duration_since(last);
+                self.longest = self.longest.max(wait);
+                self.over_30_ms += u32::from(wait > Duration::from_millis(30));
+                self.over_60_ms += u32::from(wait > Duration::from_millis(60));
+            }
+            self.last = Some(now);
+            self.reports += 1;
+            self.concealed += stats.concealed;
+            self.resets += u32::from(stats.reset);
+        }
+
+        fn log(&self) {
+            if self.reports == 0 {
+                return;
+            }
+            // Audio written against the time it took to arrive: a stream that delivers less
+            // than real time drains the plug-in's buffer however deep it is.
+            let span = match (self.first, self.last) {
+                (Some(first), Some(last)) => last.saturating_duration_since(first),
+                _ => Duration::ZERO,
+            };
+            tracing::info!(
+                reports = self.reports,
+                audio_ms = self.frames / 48,
+                span_ms = span.as_millis() as u64,
+                jitter_ms = self.behind.map_or(0.0, |(least, most)| most - least).round() as u64,
+                concealed = self.concealed,
+                resets = self.resets,
+                longest_wait_ms = self.longest.as_millis() as u64,
+                waits_over_30_ms = self.over_30_ms,
+                waits_over_60_ms = self.over_60_ms,
+                "microphone session ended"
+            );
+        }
     }
 
     struct SpeakerStream {
@@ -566,6 +634,8 @@ mod imp {
     struct Inner {
         stopped: AtomicBool,
         connected: AtomicBool,
+        /// Between `mic_begin` and `mic_end`. Microphone reports outside a session are dropped.
+        mic_live: AtomicBool,
         generation: AtomicU64,
         helper_build: Mutex<Option<String>>,
         region: Mutex<Region>,
@@ -592,12 +662,14 @@ mod imp {
             Self {
                 stopped: AtomicBool::new(false),
                 connected: AtomicBool::new(false),
+                mic_live: AtomicBool::new(false),
                 generation: AtomicU64::new(0),
                 helper_build: Mutex::new(None),
                 region: Mutex::new(Region::default()),
                 mic: Mutex::new(MicState {
                     decoder,
                     scratch: Vec::new(),
+                    arrivals: MicArrivals::default(),
                 }),
                 speaker: Mutex::new(SpeakerStream {
                     encoder,
@@ -1182,6 +1254,9 @@ mod imp {
         /// Start a shared-region mic session and reset the Opus decoder. Returns the session start
         /// timestamp (`CLOCK_MONOTONIC_RAW` ns) to compare with [`XpcAudio::mic_pulled`], or 0 when
         /// the helper is not connected.
+        ///
+        /// Call it before telling the controller to open its microphone: frames that arrive
+        /// before the session exists are dropped.
         pub fn mic_begin(&self) -> u64 {
             let region = self.inner.region.lock();
             {
@@ -1189,11 +1264,26 @@ mod imp {
                 if let Some(decoder) = mic.decoder.as_mut() {
                     decoder.reset();
                 }
+                mic.arrivals = MicArrivals::default();
             }
+            self.inner.mic_live.store(true, Ordering::Release);
             if region.app == 0 {
                 0
             } else {
                 unsafe { ds5_app_mic_begin(region.app as *mut c_void) }
+            }
+        }
+
+        /// End the mic session: later microphone reports are dropped, and audio still queued
+        /// for the plug-in is discarded so the next client to record cannot receive it.
+        pub fn mic_end(&self) {
+            // Under the region lock, so a report being decoded finishes before the mark.
+            let region = self.inner.region.lock();
+            if self.inner.mic_live.swap(false, Ordering::AcqRel) {
+                std::mem::take(&mut self.inner.mic.lock().arrivals).log();
+            }
+            if region.app != 0 {
+                unsafe { ds5_app_mic_end(region.app as *mut c_void) };
             }
         }
 
@@ -1227,11 +1317,16 @@ mod imp {
             }
 
             let region = self.inner.region.lock();
+            // The controller keeps sending for a moment after it is told to stop, and may
+            // never have received the command. None of that belongs to a session.
+            if !self.inner.mic_live.load(Ordering::Acquire) {
+                return MicDecodeStats::default();
+            }
             let app = region.app;
             let mut mic = self.inner.mic.lock();
             let stats;
             {
-                let MicState { decoder, scratch } = &mut *mic;
+                let MicState { decoder, scratch, .. } = &mut *mic;
                 let Some(decoder) = decoder.as_mut() else {
                     return MicDecodeStats::default();
                 };
@@ -1252,6 +1347,8 @@ mod imp {
                     });
                 }
             }
+            let frames = mic.scratch.len();
+            mic.arrivals.note(Instant::now(), stats, frames);
             let pcm = std::mem::take(&mut mic.scratch);
             drop(mic);
             drop(region);
@@ -2095,6 +2192,8 @@ mod fallback {
         pub fn mic_begin(&self) -> u64 {
             0
         }
+
+        pub fn mic_end(&self) {}
 
         pub fn mic_pulled(&self) -> u64 {
             0

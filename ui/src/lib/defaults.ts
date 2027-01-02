@@ -30,6 +30,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   cursor_boost_enabled: true,
   cursor_boost_scale: 2,
   bt_speaker_enabled: false,
+  idle_power_off_enabled: true,
+  idle_power_off_minutes: 10,
   light: LIGHT_DEFAULTS,
 }
 

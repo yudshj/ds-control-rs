@@ -39,6 +39,8 @@ export interface Preferences {
   cursor_boost_enabled: boolean
   cursor_boost_scale: number // 1.2..4
   bt_speaker_enabled: boolean
+  idle_power_off_enabled: boolean
+  idle_power_off_minutes: number // whole minutes, 1..240
   light: LightConfig
 }
 
@@ -237,6 +239,10 @@ export const api = {
   },
   setDesktopEnabled(enabled: boolean): Promise<void> {
     return call('set_desktop_enabled', { enabled }, () => mock.mockSetDesktopEnabled(enabled))
+  },
+  /** Status is streamed only while the window can be seen. */
+  setUiVisible(visible: boolean): Promise<void> {
+    return call('set_ui_visible', { visible }, () => undefined)
   },
   setManualMic(open: boolean): Promise<void> {
     return call('set_manual_mic', { open }, () => mock.mockSetManualMic(open))
