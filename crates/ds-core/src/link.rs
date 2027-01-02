@@ -24,8 +24,13 @@ const MAX_RETRIES: u32 = 3;
 const SLOW_WINDOWS: u32 = 2;
 const COOLDOWN_MIN: Duration = Duration::from_secs(30);
 const COOLDOWN_MAX: Duration = Duration::from_secs(600);
-/// Reports per second at or above which the link is at 7.5 ms. Halfway between the two rates.
-pub const FAST_LINK_MIN_RATE: f64 = 100.0;
+/// Reports per second at or above which the link is at 7.5 ms.
+///
+/// A 15 ms link carries at most 67 reports a second (58 to 65 measured), a 7.5 ms link about
+/// 125. Radio interference can hold a 7.5 ms link near 95 for seconds; asking again does
+/// not help that and costs a trip through 15 ms, so the line sits just above what 15 ms
+/// can reach rather than halfway.
+pub const FAST_LINK_MIN_RATE: f64 = 80.0;
 
 /// What the engine must tell the helper.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -366,6 +371,18 @@ mod tests {
         assert_eq!(bench.gate.status(), LinkStatus::Slow);
         bench.take();
         bench.run(2500, 133.0);
+        assert!(bench.gate.is_fast());
+        assert!(bench.take().is_empty());
+    }
+
+    #[test]
+    fn a_fast_link_slowed_by_interference_is_left_alone() {
+        let mut bench = Bench::new();
+        bench.run(3000, 133.0);
+        assert!(bench.gate.is_fast());
+        bench.take();
+        // Seen on the real controller: 94 reports a second while the link was still at 7.5 ms.
+        bench.run(20_000, 94.0);
         assert!(bench.gate.is_fast());
         assert!(bench.take().is_empty());
     }
