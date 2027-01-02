@@ -790,6 +790,10 @@ pub struct Preferences {
     /// Linear cursor scale multiplier applied while controller-boosted (e.g. `2.0` = 2× width & height).
     pub cursor_boost_scale: f32,
     pub bt_speaker_enabled: bool,
+    /// Power the controller off over Bluetooth after it has been left unused.
+    pub idle_power_off_enabled: bool,
+    /// Minutes without use before that happens; see [`crate::idle::idle_power_off_timeout`].
+    pub idle_power_off_minutes: u32,
     pub light: LightConfig,
 }
 
@@ -811,6 +815,8 @@ pub fn default_preferences() -> Preferences {
         cursor_boost_enabled: true,
         cursor_boost_scale: 2.0,
         bt_speaker_enabled: false,
+        idle_power_off_enabled: true,
+        idle_power_off_minutes: crate::idle::IDLE_POWER_OFF_DEFAULT_MINUTES,
         light: LightConfig::default(),
     }
 }
@@ -1095,6 +1101,8 @@ mod tests {
         assert!(prefs.cursor_boost_enabled);
         assert_eq!(prefs.cursor_boost_scale, 2.0);
         assert!(!prefs.bt_speaker_enabled);
+        assert!(prefs.idle_power_off_enabled);
+        assert_eq!(prefs.idle_power_off_minutes, 10);
         assert_eq!(prefs.light, LightConfig::default());
         assert_eq!(prefs.language.as_str(), "system");
     }
@@ -1650,6 +1658,8 @@ mod tests {
             cursor_boost_enabled: false,
             cursor_boost_scale: 2.5,
             bt_speaker_enabled: true,
+            idle_power_off_enabled: false,
+            idle_power_off_minutes: 45,
             light: LightConfig {
                 enabled: false,
                 idle_color: [1, 2, 3],
@@ -1675,6 +1685,8 @@ mod tests {
         assert_eq!(en.haptic_gain, 1.0);
         assert!(en.cursor_boost_enabled);
         assert_eq!(en.cursor_boost_scale, 2.0);
+        assert!(en.idle_power_off_enabled);
+        assert_eq!(en.idle_power_off_minutes, 10);
         let zh: Preferences = serde_json::from_str(r#"{"language":"zh-Hans"}"#).unwrap();
         assert_eq!(zh.language, Language::ZhHans);
         assert_eq!(serde_json::to_string(&zh.language).unwrap(), "\"zh-Hans\"");

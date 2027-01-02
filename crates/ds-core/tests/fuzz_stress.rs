@@ -4476,6 +4476,8 @@ fn safe_preferences(rng: &mut Rng) -> Preferences {
         cursor_boost_enabled: rng.bool(),
         cursor_boost_scale: [0.0f32, 1.0, 1.5, 2.0, 3.0, 4.0, 10.0, f32::MAX][rng.usize(8)],
         bt_speaker_enabled: rng.bool(),
+        idle_power_off_enabled: rng.bool(),
+        idle_power_off_minutes: [0u32, 1, 10, 60, 240, 241, u32::MAX][rng.usize(7)],
         light: LightConfig {
             enabled: rng.bool(),
             idle_color: [rng.byte(), rng.byte(), rng.byte()],

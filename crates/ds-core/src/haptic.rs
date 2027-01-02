@@ -282,7 +282,7 @@ pub fn synthesize_cue(cue: HapticCue, gain: f32, sample_rate: u32) -> (Vec<f32>,
     let normalize = if peak > 1e-9 { SYNTH_PEAK / peak } else { 0.0 };
     let mut out_left = Vec::with_capacity(frames);
     let mut out_right = Vec::with_capacity(frames);
-    for (l, r) in left.into_iter().zip(right.into_iter()) {
+    for (l, r) in left.into_iter().zip(right) {
         out_left.push(soft_clip(((l * normalize) as f32) * gain));
         out_right.push(soft_clip(((r * normalize) as f32) * gain));
     }

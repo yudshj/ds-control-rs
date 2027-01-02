@@ -9,7 +9,9 @@
 
 pub mod config;
 pub mod haptic;
+pub mod idle;
 pub mod light;
+pub mod link;
 pub mod loudness;
 pub mod mapper;
 pub mod mic_policy;
@@ -20,7 +22,9 @@ pub mod triggers;
 
 pub use config::*;
 pub use haptic::*;
+pub use idle::*;
 pub use light::*;
+pub use link::*;
 pub use loudness::*;
 pub use mapper::*;
 pub use mic_policy::*;
